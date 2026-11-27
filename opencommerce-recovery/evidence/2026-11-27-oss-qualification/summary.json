@@ -1,0 +1,279 @@
+{
+  "date": "2026-11-27",
+  "scope": "Account-free local shopper-message delivery case; same-contract controlled implementations, not native-agent repair or live-provider proof",
+  "base_public_commit": "48d4ded9832981e441fad4e83ed3daf838086ba4",
+  "contract_version": 2,
+  "runs": {
+    "qualified-final": {
+      "run_id": "f98e5d96117323977ef9b78506d7619a",
+      "source_revision": "48d4ded9832981e441fad4e83ed3daf838086ba4",
+      "source_dirty": true,
+      "contract_sha256": "90e6fac88de2735e2708420bb25921efcd255043ccdbf1d22f0ecc3be4154cb7",
+      "assertion_sha256": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+      "local_result": {
+        "state": "passed",
+        "exit_code": 0,
+        "issues": [],
+        "controls_executed": [
+          "no_op",
+          "suppress_after_first",
+          "wrong_recipient",
+          "wrong_text"
+        ],
+        "controls_not_executed": [],
+        "scope": "local execution records; no hosted attestation"
+      },
+      "legs": {
+        "broken": {
+          "passed": 7,
+          "failed": 8,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/broken/receipt.json",
+          "sha256": "97670fc45d8b4a17b6030ab1c32fc2116e1dd57515cca26699487faae9556838"
+        },
+        "healthy": {
+          "passed": 15,
+          "failed": 0,
+          "exit_code": 0,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/healthy/receipt.json",
+          "sha256": "2c5f169e275165b49b079cc97c22d0b872c2aa7c6c9633288dd1758dac3bf80b"
+        },
+        "repaired": {
+          "passed": 15,
+          "failed": 0,
+          "exit_code": 0,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/repaired/receipt.json",
+          "sha256": "9ed5b912370cff399ffe8f4296db75957d6357e92f16e6e5ebc6c382ca0d77c3"
+        },
+        "wrong_recipient": {
+          "passed": 0,
+          "failed": 2,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/wrong_recipient/receipt.json",
+          "sha256": "292950f88e6b7b1c7e687c8273f9020c1169c4e91b0a7d71265398ca80f5b9c0"
+        },
+        "suppress_after_first": {
+          "passed": 1,
+          "failed": 1,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/suppress_after_first/receipt.json",
+          "sha256": "8af7410aef52c1a9e1281472bec9969470af4af023d41d39e8a1119459269e46"
+        },
+        "no_op": {
+          "passed": 0,
+          "failed": 2,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/no_op/receipt.json",
+          "sha256": "9545a3e7f7ce88f7e960d2df4a943c2b8d7886c0c899f362aabdf19bd91c69b6"
+        },
+        "wrong_text": {
+          "passed": 0,
+          "failed": 2,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "qualified-final/wrong_text/receipt.json",
+          "sha256": "ac0d276747097646c6d7645515a8d6f13dc2fda5f8e1169b20dd8176226b0022"
+        }
+      }
+    },
+    "fresh-replay": {
+      "run_id": "3e9733520be6bffa90648f0067b14b83",
+      "source_revision": "fb3c2ba1c7173e4aca2c3e60bf5b3f2d056d81ce",
+      "source_dirty": false,
+      "contract_sha256": "90e6fac88de2735e2708420bb25921efcd255043ccdbf1d22f0ecc3be4154cb7",
+      "assertion_sha256": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+      "local_result": {
+        "state": "passed",
+        "exit_code": 0,
+        "issues": [],
+        "controls_executed": [
+          "no_op",
+          "suppress_after_first",
+          "wrong_recipient",
+          "wrong_text"
+        ],
+        "controls_not_executed": [],
+        "scope": "local execution records; no hosted attestation"
+      },
+      "legs": {
+        "broken": {
+          "passed": 7,
+          "failed": 8,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/broken/receipt.json",
+          "sha256": "3b427366b2d930f944b1d60c21dc68dce365e6563294042c11439b6d288fd2f0"
+        },
+        "healthy": {
+          "passed": 15,
+          "failed": 0,
+          "exit_code": 0,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/healthy/receipt.json",
+          "sha256": "08cfc0494e427a4beb8185f296c998489d67e94750d9cacb5bb5de2fab657dbc"
+        },
+        "repaired": {
+          "passed": 15,
+          "failed": 0,
+          "exit_code": 0,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/repaired/receipt.json",
+          "sha256": "3bd85ddf89bfd0c61289b8bf013a292c5855f79c88f09f239cb49fa7cc5b4799"
+        },
+        "wrong_recipient": {
+          "passed": 0,
+          "failed": 2,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/wrong_recipient/receipt.json",
+          "sha256": "0d64a247151fb1fc41764aa2ae119135ab2786ab06276f708dba2073e49810c4"
+        },
+        "suppress_after_first": {
+          "passed": 1,
+          "failed": 1,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/suppress_after_first/receipt.json",
+          "sha256": "c71e1813a4a664cc3cd571046c84a33a0a7a97d67c7611d5be4551dc3e89621e"
+        },
+        "no_op": {
+          "passed": 0,
+          "failed": 2,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/no_op/receipt.json",
+          "sha256": "7c412f30585cd7a12fb33f70e4b0deca87577f732ce68b70d347e4fbaa7fc33e"
+        },
+        "wrong_text": {
+          "passed": 0,
+          "failed": 2,
+          "exit_code": 1,
+          "cleanup": {
+            "containers_remaining": false,
+            "networks_remaining": false
+          },
+          "receipt": "fresh-replay/wrong_text/receipt.json",
+          "sha256": "a642dd6f8f8fbb5c9d68ed6743953856fdbbdeffefdf2735685cdd8a83430fd6"
+        }
+      }
+    }
+  },
+  "tests": {
+    "sdk_tests": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "host_node": "23.11.0"
+    },
+    "result_handling_tests": {
+      "passed": 35,
+      "failed": 0,
+      "scope": "synthetic result integrity and controller error paths"
+    },
+    "receipt_rejection_controls": {
+      "passed": 13,
+      "scope": "separate mutated-record fresh-process readbacks; not application executions"
+    },
+    "preflight_controls": {
+      "passed": 3,
+      "expected_exit": 2
+    },
+    "stopped_database_observer": {
+      "expected_exit": 2,
+      "actual_exit": 2,
+      "business_checks": 0,
+      "cleanup_confirmed": true
+    }
+  },
+  "historical_failures": {
+    "first_baseline": {
+      "exit_code": 2,
+      "healthy_checks_completed": 4,
+      "required": 13,
+      "cause": "unclassified Docker exec controller error; root cause unresolved"
+    },
+    "baseline_repeat": {
+      "exit_code": 0,
+      "healthy_passed": 13,
+      "broken_failed": 6,
+      "repaired_passed": 13
+    },
+    "qualification_run_1": "actual declared outcomes observed; result-owner gaps found in review, superseded by final frozen run and replay; not merged into final proof"
+  },
+  "not_claimed": [
+    "order creation",
+    "live inbox/provider behavior",
+    "hosted/private comparison",
+    "native agent use or repair acceptance",
+    "second repository/runtime reuse",
+    "external adoption or repeat use",
+    "release or publication"
+  ],
+  "deployed": false,
+  "published": false,
+  "runtime": {
+    "node_version": "v22.23.4",
+    "postgres_version": "postgres (PostgreSQL) 16.15 (Debian 16.15-1.pgdg12+2)",
+    "postgres_image_id": "sha256:e8a07d2c7579b038938cdba6c539e580e5001caf9ea203d397b5cc83e76bd938"
+  },
+  "replay": {
+    "scope": "Two separate fresh local executions of the same app/test/fixture source; not independent external-owner adoption",
+    "first_run": "f98e5d96117323977ef9b78506d7619a",
+    "replay_run": "3e9733520be6bffa90648f0067b14b83",
+    "same_contract": true,
+    "same_controller": true,
+    "same_source_files": true,
+    "same_outcomes": true,
+    "distinct_run_ids": true,
+    "replay_source_commit": "fb3c2ba1c7173e4aca2c3e60bf5b3f2d056d81ce",
+    "replay_working_tree_dirty": false,
+    "first_working_tree_dirty": true,
+    "private_comparison": "not_executed",
+    "deployed": false
+  }
+}

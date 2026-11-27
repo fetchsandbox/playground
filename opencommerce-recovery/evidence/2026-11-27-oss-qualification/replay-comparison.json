@@ -1,0 +1,15 @@
+{
+  "scope": "Two separate fresh local executions of the same app/test/fixture source; not independent external-owner adoption",
+  "first_run": "f98e5d96117323977ef9b78506d7619a",
+  "replay_run": "3e9733520be6bffa90648f0067b14b83",
+  "same_contract": true,
+  "same_controller": true,
+  "same_source_files": true,
+  "same_outcomes": true,
+  "distinct_run_ids": true,
+  "replay_source_commit": "fb3c2ba1c7173e4aca2c3e60bf5b3f2d056d81ce",
+  "replay_working_tree_dirty": false,
+  "first_working_tree_dirty": true,
+  "private_comparison": "not_executed",
+  "deployed": false
+}

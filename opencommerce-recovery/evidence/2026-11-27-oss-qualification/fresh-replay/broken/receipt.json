@@ -1,0 +1,600 @@
+{
+  "schema_version": 1,
+  "workflow": "opencommerce-shopper-message-recovery",
+  "leg": "broken",
+  "contract_sha256": "90e6fac88de2735e2708420bb25921efcd255043ccdbf1d22f0ecc3be4154cb7",
+  "assertion_implementation_sha256": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+  "available": true,
+  "exit_code": 1,
+  "cases": [
+    {
+      "name": "same_worker_replay",
+      "held": true,
+      "expected": "Two deliveries to one worker yield one captured message",
+      "observed": {
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_same_worker_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:14.647981+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ]
+      }
+    },
+    {
+      "name": "cross_worker_replay",
+      "held": false,
+      "expected": "Sequential deliveries to two different workers both acknowledge; exact event/shopper/thread/text is committed once and no outbox work remains",
+      "observed": {
+        "first_state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_cross_worker_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:16.080656+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ],
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 2,
+          "attempts": 2,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_cross_worker_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_cross_worker_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:16.775431+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    },
+    {
+      "name": "distinct_event_same_thread",
+      "held": false,
+      "expected": "Replay A on another worker, then distinct event B to the same shopper/thread; both exact messages remain and no outbox work remains",
+      "observed": {
+        "distinct_http_status": 200,
+        "first_state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_distinct_event_same_thread",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:18.179663+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ],
+        "state": {
+          "inbox": 2,
+          "outbox_pending": 0,
+          "messages": 3,
+          "attempts": 3,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_distinct_event_same_thread",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_distinct_event_same_thread",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_distinct_event_same_thread_next",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your second test order was shipped."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:18.938062+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    },
+    {
+      "name": "concurrent_workers",
+      "held": false,
+      "expected": "Concurrent first deliveries to two workers yield one captured message",
+      "observed": {
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 2,
+          "attempts": 2,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_concurrent_workers",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_concurrent_workers",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:20.360984+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ]
+      }
+    },
+    {
+      "name": "restart_replay",
+      "held": false,
+      "expected": "An acknowledged completed event replayed after application restart yields one message",
+      "observed": {
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 2,
+          "attempts": 2,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_restart_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_restart_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:23.136487+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    },
+    {
+      "name": "crash_after_inbox",
+      "held": false,
+      "expected": {
+        "ack": 200,
+        "crash_exit": 137,
+        "messages_before": 0,
+        "messages_after": 1
+      },
+      "observed": {
+        "ack": 200,
+        "crash_exit": 137,
+        "messages_before": 0,
+        "messages_after": 0,
+        "inbox_before": 1,
+        "after": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:28.617063+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "redeliveries_after_restart": 0
+      }
+    },
+    {
+      "name": "crash_after_sink",
+      "held": true,
+      "expected": {
+        "ack": 200,
+        "crash_exit": 137,
+        "messages_before": 1,
+        "messages_after": 1
+      },
+      "observed": {
+        "ack": 200,
+        "crash_exit": 137,
+        "messages_before": 1,
+        "messages_after": 1,
+        "inbox_before": 1,
+        "after": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_crash_after_sink",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:30.643387+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "redeliveries_after_restart": 0
+      }
+    },
+    {
+      "name": "sink_failure",
+      "held": false,
+      "expected": "Sink returns 503 once; the durably accepted event is retried to one message",
+      "observed": {
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 1,
+          "routes": [],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:35.158587+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_status": 200
+      }
+    },
+    {
+      "name": "lost_sink_response",
+      "held": false,
+      "expected": "Sink commits then drops the HTTP response; retry retains one captured message",
+      "observed": {
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_lost_sink_response",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:36.421543+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_status": 200
+      }
+    },
+    {
+      "name": "invalid_signature",
+      "held": true,
+      "expected": "SDK returns 400; no inbox or message effect",
+      "observed": {
+        "state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:37.613713+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_status": 400
+      }
+    },
+    {
+      "name": "stale_signature",
+      "held": true,
+      "expected": "SDK returns 400 for signature timestamp 10 minutes old; no effect",
+      "observed": {
+        "state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:38.822532+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_status": 400
+      }
+    },
+    {
+      "name": "expired_message",
+      "held": true,
+      "expected": "SDK returns 200 but expired purchase message produces no inbox or message effect",
+      "observed": {
+        "state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:40.208655+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_status": 200
+      }
+    },
+    {
+      "name": "shopper_thread_isolation",
+      "held": true,
+      "expected": "Valid shopper/thread events go to their bound chats; mismatched binding produces no message",
+      "observed": {
+        "state": {
+          "inbox": 3,
+          "outbox_pending": 0,
+          "messages": 3,
+          "attempts": 3,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_shopper_thread_isolation",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_shopper_thread_isolation_a2",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a2",
+              "text": "Second thread update."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_shopper_thread_isolation_b",
+              "shopper_id": "shopper-b",
+              "thread_id": "thread-b",
+              "text": "Shopper B update."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:41.805132+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200,
+          200,
+          200
+        ]
+      }
+    },
+    {
+      "name": "conflicting_event",
+      "held": false,
+      "expected": "Same event ID with changed payload delivered to another worker does not alter or repeat first message",
+      "observed": {
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 2,
+          "attempts": 2,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_conflicting_event",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            },
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_conflicting_event",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Different order outcome."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:43.990606+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_status": 200
+      }
+    },
+    {
+      "name": "database_failure_retry",
+      "held": true,
+      "expected": "Unavailable application database yields SDK 500; restored database plus redelivery captures one message",
+      "observed": {
+        "unavailable_status": 500,
+        "recovered_status": 200,
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_database_failure_retry",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "broken",
+            "database_container": "fsoc-broken-5773b38f-db",
+            "observed_at": "2026-11-27T16:56:45.745364+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    }
+  ],
+  "scope": "Local application integration with unmodified Commerce SDK and synthetic signed events; no Agentcard API, merchant order, charge or real inbox",
+  "sdk": "@agent-cards/commerce-sdk@0.18.5",
+  "started_at": "2026-11-27T16:56:12.330255+00:00",
+  "owner_release_approval": false,
+  "source_revision": "fb3c2ba1c7173e4aca2c3e60bf5b3f2d056d81ce",
+  "run_id": "3e9733520be6bffa90648f0067b14b83",
+  "source_sha256": {
+    "Dockerfile": "bf80d97681c55b1ef1a4d6ab6bfe52590e586bcab9842f49581353f7dabac13b",
+    "package-lock.json": "ffa95ae759e421df6f704efe198fab1937e04f56e549d5256e2194832d32564d",
+    "package.json": "e1fb1aded6568ef722205485e1bd6c340ecadee38ca8e75639484f05f59934b9",
+    "src/build-delivery.mjs": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+    "src/common.mjs": "fa7bdea9a03355a314d91463f85f6766485ba37383eb0a9082fd9eba9a344415",
+    "src/delivery-naive.mjs": "77a6379dcde7fc1b4907942d307eb5a5a51cf6ae154be292dc3386f53f65930c",
+    "src/delivery.mjs": "4631c243da7f8df3907420f23d218583a451064ac3c36fafa5383e4931672031",
+    "src/server.mjs": "0a3f9f1c2a6db70a2b396cdd13c0cfcd26c3dde7bfceb3eb0f8cd6e6dcec3a9f",
+    "src/sink.mjs": "2168e46899dad0a7c5c0d7ea5ad4bd21f3ec6979a2a928e7ebe10d37e7220cc7",
+    "verify/check-evidence.py": "1f56d6e03b5520e15d9a828b396eb643313a01a7c745bf56f960cae30a66017d",
+    "verify/contract.json": "e5234dddf4d657987cb2eb6c642f1eb852dec339cce384f8ea06b827be89e263",
+    "verify/request.mjs": "3ce3e6c69749627428dd749cae2fca84ae142dfeb136cd202966312a6cc76230",
+    "verify/run.py": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+    "verify/schema.sql": "16f1832a020a85cbeff1de21007f2f0a0b78ffcc43a10d7cfaef1a621eb7c25c",
+    "verify/sdk-contract.test.mjs": "e8207cb0ca0b3d8a8430edd8378d45d513bfd631efed03d49065743d2f4975b1",
+    "verify/test_results.py": "510b0dc383c4a7043c64a96cae81f8c6a5229fe63718d5bfd3108f199b6e15cc"
+  },
+  "setup_stage": "case:database_failure_retry",
+  "runtime": {
+    "internal_network": true,
+    "host_mounts": [],
+    "published_ports": {},
+    "app_image_id": "sha256:16a7d040c963c9774b2b8b66d81c29b1963e027c3c526e084c737ee9ad40f50b",
+    "cap_drop": [
+      "ALL"
+    ],
+    "security_opt": [
+      "no-new-privileges"
+    ],
+    "readonly_root": true,
+    "memory": 268435456,
+    "pids_limit": 80,
+    "nanocpus": 1000000000,
+    "no_provider_credentials": true,
+    "mode": "sandbox-fixture-only",
+    "postgres_image_id": "sha256:e8a07d2c7579b038938cdba6c539e580e5001caf9ea203d397b5cc83e76bd938",
+    "postgres_version": "postgres (PostgreSQL) 16.15 (Debian 16.15-1.pgdg12+2)",
+    "node_version": "v22.23.4",
+    "delivery_build": {
+      "schema_version": 1,
+      "delivery_source": "delivery-naive.mjs",
+      "control": "none",
+      "source_sha256": "77a6379dcde7fc1b4907942d307eb5a5a51cf6ae154be292dc3386f53f65930c",
+      "delivery_sha256": "77a6379dcde7fc1b4907942d307eb5a5a51cf6ae154be292dc3386f53f65930c",
+      "transformer_sha256": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+      "scope": "reference implementation"
+    }
+  },
+  "execution_exit_code": 1,
+  "cleanup": {
+    "containers_remaining": false,
+    "networks_remaining": false
+  },
+  "finished_at": "2026-11-27T16:56:46.473247+00:00"
+}

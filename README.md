@@ -5,6 +5,12 @@ use to test agent-built applications with [FetchSandbox](https://fetchsandbox.co
 
 **[Workflow catalog](docs/WORKFLOWS.md)** · **[Adopt a workflow](docs/ADOPTING.md)** · **[Verification guide](docs/VERIFICATION.md)** · **[What twins can't prove yet](docs/FETCHSANDBOX_GAPS.md)** · **[Contributing](CONTRIBUTING.md)**
 
+Want a local failure case first? **[Replay webhook-to-message recovery](opencommerce-recovery/README.md#first-replay)**
+with Git, Python 3 and a local Docker daemon. No FetchSandbox account or provider
+key is needed. Inspect the deliberately defective and corrected implementations,
+then the separately captured PostgreSQL message state. This is one reference
+case, with its own setup and measured limits.
+
 ## What's here
 
 [`acme-ops`](acme-ops/README.md) holds **51 operations workflows** across

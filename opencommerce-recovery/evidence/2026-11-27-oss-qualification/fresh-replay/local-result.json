@@ -1,0 +1,13 @@
+{
+  "state": "passed",
+  "exit_code": 0,
+  "issues": [],
+  "controls_executed": [
+    "no_op",
+    "suppress_after_first",
+    "wrong_recipient",
+    "wrong_text"
+  ],
+  "controls_not_executed": [],
+  "scope": "local execution records; no hosted attestation"
+}

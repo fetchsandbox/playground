@@ -82,3 +82,37 @@ The public run explicitly records the private comparison engine as
 `not_executed`. Ordinary scenario test results are not a newly minted hosted
 FetchSandbox receipt. No provider credentials were used. All run containers and
 networks were removed.
+
+## November 27 standalone assertion qualification
+
+The [new local record](2026-11-27-oss-qualification/summary.json) extends the
+existing public runner at base `48d4ded9832981e441fad4e83ed3daf838086ba4`.
+Contract version 2 adds cross-worker sequential replay and a distinct event to
+the same shopper/thread, and compares exact saved event/recipient/thread/text.
+The assertions changed; these runs are not the same-contract comparison as the
+October receipts above. Each new run binds its own three reference legs and
+four additional controlled images under one frozen contract/controller.
+
+In each of the two new runs, healthy and repaired passed 15 checks each. The
+deliberately defective reference passed 7 and failed 8. No-op, wrong-recipient
+and wrong-text controls each failed both sequential checks. Suppression after
+the first event passed replay deduplication and failed the distinct-event check,
+as required. Every run leg confirmed container/network cleanup.
+
+- [First frozen matrix](2026-11-27-oss-qualification/qualified-final/local-result.json)
+- [Fresh source replay](2026-11-27-oss-qualification/fresh-replay/local-result.json)
+- [Source, contract and outcome equality](2026-11-27-oss-qualification/replay-comparison.json)
+
+Both application runs used Node 22.23.4 and PostgreSQL 16.15. Separate SDK tests
+ran on host Node 23.11.0. The fresh replay started from a clean local source
+snapshot and installed locked dependencies without a FetchSandbox account.
+The private comparison engine was not executed. There was no native-agent run,
+live provider, order-creation proof, deployment, publication or owner-adoption
+measurement. Local JSON remains editable operator evidence.
+
+The first pre-change baseline attempt exited 2 after four healthy checks due
+to an unclassified Docker exec/controller error. An unchanged repeat finished
+with the original 13-check outcomes. That initial cause remains unresolved;
+the failed attempt is not merged into either new qualification run. The
+internal engineering record retains that attempt, the superseded first expanded
+run, result-rejection controls and the stopped-database observation control.

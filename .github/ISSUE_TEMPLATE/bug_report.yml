@@ -13,9 +13,9 @@ body:
     id: commit
     attributes:
       label: Commit or version
-      description: "`git rev-parse --short HEAD`, or the app version in the receipt."
+      description: "If known: `git rev-parse --short HEAD`, or the app version in the receipt. Leave blank for an external workflow or unknown version."
     validations:
-      required: true
+      required: false
   - type: textarea
     id: what
     attributes:
@@ -27,7 +27,7 @@ body:
     id: reproduce
     attributes:
       label: How to reproduce
-      description: The `start` input (synthetic data only), and the commands or a failing test.
+      description: Sanitized steps or a walkthrough are enough to report a problem. Include synthetic inputs, commands or a failing test when available; do not share private source or customer data.
     validations:
       required: true
   - type: dropdown
@@ -39,8 +39,14 @@ body:
         - Local runtime against a provider sandbox
         - FetchSandbox twin proof
         - Deployed AgentCore runtime
+        - External workflow, not yet reproduced in this repository
     validations:
       required: true
+  - type: textarea
+    id: current_detection
+    attributes:
+      label: How do you currently detect or check this failure?
+      description: Optional. Describe the existing test, manual check, support report or reconciliation step.
   - type: checkboxes
     id: hygiene
     attributes:

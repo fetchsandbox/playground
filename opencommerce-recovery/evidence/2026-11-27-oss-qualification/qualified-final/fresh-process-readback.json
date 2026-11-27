@@ -1,0 +1,27 @@
+{
+  "state": "passed",
+  "exit_code": 0,
+  "issues": [],
+  "controls_executed": [
+    "no_op",
+    "suppress_after_first",
+    "wrong_recipient",
+    "wrong_text"
+  ],
+  "controls_not_executed": [],
+  "scope": "Fresh-process local result integrity only; no new application execution or authenticated attestation",
+  "mode": "public",
+  "comparison_engine_executed": false,
+  "run_id": "f98e5d96117323977ef9b78506d7619a",
+  "manifest_file_sha256": "44131ac54a0bc7e25b0354780e2b71c55e25fd18f65bcdc7cee7eb783348c3d8",
+  "contract_file_sha256": "e5234dddf4d657987cb2eb6c642f1eb852dec339cce384f8ea06b827be89e263",
+  "receipt_sha256": {
+    "healthy": "2c5f169e275165b49b079cc97c22d0b872c2aa7c6c9633288dd1758dac3bf80b",
+    "broken": "97670fc45d8b4a17b6030ab1c32fc2116e1dd57515cca26699487faae9556838",
+    "repaired": "9ed5b912370cff399ffe8f4296db75957d6357e92f16e6e5ebc6c382ca0d77c3",
+    "no_op": "9545a3e7f7ce88f7e960d2df4a943c2b8d7886c0c899f362aabdf19bd91c69b6",
+    "wrong_recipient": "292950f88e6b7b1c7e687c8273f9020c1169c4e91b0a7d71265398ca80f5b9c0",
+    "wrong_text": "ac0d276747097646c6d7645515a8d6f13dc2fda5f8e1169b20dd8176226b0022",
+    "suppress_after_first": "8af7410aef52c1a9e1281472bec9969470af4af023d41d39e8a1119459269e46"
+  }
+}

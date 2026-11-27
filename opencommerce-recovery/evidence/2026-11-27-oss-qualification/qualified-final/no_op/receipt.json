@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "workflow": "opencommerce-shopper-message-recovery",
+  "leg": "no_op",
+  "contract_sha256": "90e6fac88de2735e2708420bb25921efcd255043ccdbf1d22f0ecc3be4154cb7",
+  "assertion_implementation_sha256": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+  "available": true,
+  "exit_code": 1,
+  "cases": [
+    {
+      "name": "cross_worker_replay",
+      "held": false,
+      "expected": "Sequential deliveries to two different workers both acknowledge; exact event/shopper/thread/text is committed once and no outbox work remains",
+      "observed": {
+        "first_state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "f98e5d96117323977ef9b78506d7619a",
+            "leg": "no_op",
+            "database_container": "fsoc-no_op-37866404-db",
+            "observed_at": "2026-11-27T16:53:19.242247+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ],
+        "state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "f98e5d96117323977ef9b78506d7619a",
+            "leg": "no_op",
+            "database_container": "fsoc-no_op-37866404-db",
+            "observed_at": "2026-11-27T16:53:22.992764+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    },
+    {
+      "name": "distinct_event_same_thread",
+      "held": false,
+      "expected": "Replay A on another worker, then distinct event B to the same shopper/thread; both exact messages remain and no outbox work remains",
+      "observed": {
+        "distinct_http_status": 200,
+        "first_state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "f98e5d96117323977ef9b78506d7619a",
+            "leg": "no_op",
+            "database_container": "fsoc-no_op-37866404-db",
+            "observed_at": "2026-11-27T16:53:27.466049+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ],
+        "state": {
+          "inbox": 0,
+          "outbox_pending": 0,
+          "messages": 0,
+          "attempts": 0,
+          "routes": [],
+          "observation": {
+            "run_id": "f98e5d96117323977ef9b78506d7619a",
+            "leg": "no_op",
+            "database_container": "fsoc-no_op-37866404-db",
+            "observed_at": "2026-11-27T16:53:31.317216+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    }
+  ],
+  "scope": "Local application integration with unmodified Commerce SDK and synthetic signed events; no Agentcard API, merchant order, charge or real inbox",
+  "sdk": "@agent-cards/commerce-sdk@0.18.5",
+  "started_at": "2026-11-27T16:53:13.890850+00:00",
+  "owner_release_approval": false,
+  "source_revision": "48d4ded9832981e441fad4e83ed3daf838086ba4",
+  "run_id": "f98e5d96117323977ef9b78506d7619a",
+  "source_sha256": {
+    "Dockerfile": "bf80d97681c55b1ef1a4d6ab6bfe52590e586bcab9842f49581353f7dabac13b",
+    "package-lock.json": "ffa95ae759e421df6f704efe198fab1937e04f56e549d5256e2194832d32564d",
+    "package.json": "e1fb1aded6568ef722205485e1bd6c340ecadee38ca8e75639484f05f59934b9",
+    "src/build-delivery.mjs": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+    "src/common.mjs": "fa7bdea9a03355a314d91463f85f6766485ba37383eb0a9082fd9eba9a344415",
+    "src/delivery-naive.mjs": "77a6379dcde7fc1b4907942d307eb5a5a51cf6ae154be292dc3386f53f65930c",
+    "src/delivery.mjs": "4631c243da7f8df3907420f23d218583a451064ac3c36fafa5383e4931672031",
+    "src/server.mjs": "0a3f9f1c2a6db70a2b396cdd13c0cfcd26c3dde7bfceb3eb0f8cd6e6dcec3a9f",
+    "src/sink.mjs": "2168e46899dad0a7c5c0d7ea5ad4bd21f3ec6979a2a928e7ebe10d37e7220cc7",
+    "verify/check-evidence.py": "1f56d6e03b5520e15d9a828b396eb643313a01a7c745bf56f960cae30a66017d",
+    "verify/contract.json": "e5234dddf4d657987cb2eb6c642f1eb852dec339cce384f8ea06b827be89e263",
+    "verify/request.mjs": "3ce3e6c69749627428dd749cae2fca84ae142dfeb136cd202966312a6cc76230",
+    "verify/run.py": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+    "verify/schema.sql": "16f1832a020a85cbeff1de21007f2f0a0b78ffcc43a10d7cfaef1a621eb7c25c",
+    "verify/sdk-contract.test.mjs": "e8207cb0ca0b3d8a8430edd8378d45d513bfd631efed03d49065743d2f4975b1",
+    "verify/test_results.py": "510b0dc383c4a7043c64a96cae81f8c6a5229fe63718d5bfd3108f199b6e15cc"
+  },
+  "setup_stage": "case:distinct_event_same_thread",
+  "runtime": {
+    "internal_network": true,
+    "host_mounts": [],
+    "published_ports": {},
+    "app_image_id": "sha256:b4086aea6fd990994506b3725fcd96fa1e819766a5c2a0c4ac9b1f4d0ebc40a8",
+    "cap_drop": [
+      "ALL"
+    ],
+    "security_opt": [
+      "no-new-privileges"
+    ],
+    "readonly_root": true,
+    "memory": 268435456,
+    "pids_limit": 80,
+    "nanocpus": 1000000000,
+    "no_provider_credentials": true,
+    "mode": "sandbox-fixture-only",
+    "postgres_image_id": "sha256:e8a07d2c7579b038938cdba6c539e580e5001caf9ea203d397b5cc83e76bd938",
+    "postgres_version": "postgres (PostgreSQL) 16.15 (Debian 16.15-1.pgdg12+2)",
+    "node_version": "v22.23.4",
+    "delivery_build": {
+      "schema_version": 1,
+      "delivery_source": "delivery.mjs",
+      "control": "no_op",
+      "source_sha256": "4631c243da7f8df3907420f23d218583a451064ac3c36fafa5383e4931672031",
+      "delivery_sha256": "3ddd4d27394ae1c94d03bee016bf3322b5168f6e31dd36c85406a11d7c4f2d07",
+      "transformer_sha256": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+      "scope": "controlled application defect; sequential case qualification only"
+    }
+  },
+  "execution_exit_code": 1,
+  "cleanup": {
+    "containers_remaining": false,
+    "networks_remaining": false
+  },
+  "finished_at": "2026-11-27T16:53:31.710351+00:00"
+}

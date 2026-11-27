@@ -1,5 +1,6 @@
 name: Commerce SDK recovery reference
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['opencommerce-recovery/**', '.github/workflows/opencommerce-recovery-quality.yml']
   push:
@@ -25,13 +26,35 @@ jobs:
           cache-dependency-path: opencommerce-recovery/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run check && npm test
+      - name: Check local result and controller failure handling
+        run: python3 -m unittest discover -s verify -p 'test_*.py' -v
       - run: docker build -t fs-opencommerce:fixed --build-arg DELIVERY=delivery.mjs .
       - run: docker build -t fs-opencommerce:broken --build-arg DELIVERY=delivery-naive.mjs .
+      - name: Build controlled delivery defects
+        run: |
+          for control in no_op wrong_recipient wrong_text suppress_after_first; do
+            docker build -t "fs-opencommerce:$control" --build-arg "CONTROL=$control" .
+          done
       - name: Execute application scenarios without private engine access
         run: >-
           python3 verify/run.py --out /tmp/opencommerce-public-ci
           --fixed-image fs-opencommerce:fixed --broken-image fs-opencommerce:broken
+          --control-image no_op=fs-opencommerce:no_op
+          --control-image wrong_recipient=fs-opencommerce:wrong_recipient
+          --control-image wrong_text=fs-opencommerce:wrong_text
+          --control-image suppress_after_first=fs-opencommerce:suppress_after_first
           --allow-local-demo-host
+      - name: Read saved results in a fresh process
+        if: always()
+        run: python3 verify/check-evidence.py --evidence /tmp/opencommerce-public-ci
+      - name: Retain local execution records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: opencommerce-local-results
+          path: /tmp/opencommerce-public-ci/
+          if-no-files-found: error
+          retention-days: 14
       - name: Summarize observed outcomes
         if: always()
         run: |
@@ -40,7 +63,7 @@ jobs:
           from pathlib import Path
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               out.write('## Local application scenarios only\n\nNo provider API, real inbox, live payment or hosted FetchSandbox comparison.\n\n')
-              for leg in ['healthy','broken','repaired']:
+              for leg in ['healthy','broken','repaired','no_op','wrong_recipient','wrong_text','suppress_after_first']:
                   p=Path('/tmp/opencommerce-public-ci')/leg/'receipt.json'
                   if not p.exists():
                       out.write(f'- {leg}: no receipt; setup/execution not measured.\n')

@@ -1,0 +1,50 @@
+[
+  {
+    "control": "missing_host",
+    "command": [
+      "python3",
+      "verify/run.py",
+      "--out",
+      "/private/tmp/fetchsandbox-oss-implementation-20261127/preflight-missing-host",
+      "--fixed-image",
+      "unmeasured-image",
+      "--broken-image",
+      "unmeasured-image"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2,
+    "pass": true
+  },
+  {
+    "control": "existing_output",
+    "command": [
+      "python3",
+      "verify/run.py",
+      "--out",
+      "/private/tmp/fetchsandbox-oss-implementation-20261127/qualified-final",
+      "--fixed-image",
+      "unmeasured-image",
+      "--broken-image",
+      "unmeasured-image"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2,
+    "pass": true
+  },
+  {
+    "control": "missing_image",
+    "command": [
+      "python3",
+      "verify/run.py",
+      "--out",
+      "/private/tmp/fetchsandbox-oss-implementation-20261127/preflight-missing-image",
+      "--fixed-image",
+      "fs-opencommerce:deliberately-absent-20261127",
+      "--broken-image",
+      "fs-opencommerce:deliberately-absent-20261127"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2,
+    "pass": true
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "healthy": true,
+  "broken": true,
+  "repaired": true,
+  "no_op": true,
+  "wrong_recipient": true,
+  "wrong_text": true,
+  "suppress_after_first": true
+}

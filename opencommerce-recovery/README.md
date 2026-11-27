@@ -38,37 +38,44 @@ fixtures. They are not live Agentcard identity or OAuth acceptance. Expired and
 badly signed messages produce no notification. Test event bodies are derived
 from the pinned public contract, not captured live-provider payloads.
 
-## Setup and execution
+## First replay
 
-Requires Python 3, Node 22, npm and a disposable local Docker daemon. The public
-scenario runner does not require a FetchSandbox account or private repository.
-Install only locked dependencies:
+Requires **Git, Python 3 and a running disposable local Docker daemon**. Node 22,
+PostgreSQL and the locked npm dependencies run inside the images. You do not need
+host Node/npm, a FetchSandbox account, a private checkout or provider credentials
+for this replay. Builds download public container images and npm packages.
 
-```sh
-npm ci --ignore-scripts
-npm run check
-npm test
-```
-
-The maintainer proof used a separate pilot Docker daemon. On your workstation,
-select your own disposable local daemon with `DOCKER_HOST` and explicitly pass
-`--allow-local-demo-host`. Never select a production host or the daemon running
-your production application. No provider credentials are needed.
-
-Build the two application artifacts on that daemon:
+Choose your own local development Docker context before running this block. The
+runner accepts a local Unix socket; it refuses a remote TCP host. Do not select a
+daemon running a production application. From a new terminal:
 
 ```sh
-# Linux example. For Docker Desktop/Colima, use your local context's socket:
-# docker context inspect --format '{{.Endpoints.docker.Host}}'
-export DOCKER_HOST=unix:///var/run/docker.sock
+git clone --branch codex/oss-failure-cases-20261127 --single-branch https://github.com/fetchsandbox/playground.git
+cd playground/opencommerce-recovery
+export DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+PROOF_DIR="$(mktemp -d)/run"
 docker build -t fs-opencommerce:fixed --build-arg DELIVERY=delivery.mjs .
 docker build -t fs-opencommerce:broken --build-arg DELIVERY=delivery-naive.mjs .
-python3 verify/run.py --out /tmp/opencommerce-proof-unique \
+python3 verify/run.py --out "$PROOF_DIR" \
   --fixed-image fs-opencommerce:fixed --broken-image fs-opencommerce:broken \
   --allow-local-demo-host
+python3 verify/check-evidence.py --evidence "$PROOF_DIR"
 ```
 
-Use a new evidence directory each time. The controller creates a private internal
+This command selects the review candidate containing the November 27 checks.
+It is a single-case prototype; a broader release and native-agent acceptance are
+pending. If you already cloned the repository, select that branch before starting
+at `cd playground/opencommerce-recovery`.
+Each invocation chooses a fresh output path. The last command reads the saved
+local results in a fresh process. Expect healthy and repaired to pass all 15
+checks, and the deliberately defective reference to fail eight. Those `FAIL`
+lines are expected controls; overall exit 0 means this declared comparison passed.
+Exit 2 means setup or evidence could not be established. Your results are saved
+under `$PROOF_DIR`; inspect `local-result.json` and each leg's `receipt.json`.
+`comparison.json` records the optional private comparison as not executed and is
+not the local result. The four additional false-fix controls are below.
+
+The controller creates a private internal
 network and disposable PostgreSQL, sink, observer and application containers for
 each leg, then removes only those resources. Application containers have no host
 mounts, published ports, production secrets or provider API client. Runtime uses
@@ -76,6 +83,22 @@ a read-only root, dropped capabilities, no-new-privileges and resource limits.
 Builds download pinned npm dependencies; this is a maintainer-built reference,
 not a certification of isolation against hostile PRs. Images/cache remain for
 reproduction and can be removed separately by their recorded IDs.
+
+### Development checks
+
+To change the application locally, install Node 22/npm and run these from
+`opencommerce-recovery`:
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm test
+python3 -m unittest discover -s verify -p 'test_*.py'
+```
+
+The three SDK tests exercise the pinned handler. The Python tests exercise result
+handling and controller error paths with synthetic records. Neither command runs
+the PostgreSQL application matrix above.
 
 ## Checks and proof interpretation
 
@@ -87,17 +110,80 @@ private product engine is not copied into this public example. Receipts record a
 assertion/contract hashes, observed database effects, crash status and cleanup.
 
 Without `--engine-root`, exit 0 means the ordinary application matrix completed
-with healthy/repaired checks passing and a failing negative control. The emitted
+with every healthy/repaired check passing and the named broken checks failing.
+Exit 1 means observed business checks or an expected negative control did not
+meet this matrix. Exit 2 means setup/controller, observation, evidence or cleanup
+could not be established. The emitted
 `comparison.json` explicitly says the FetchSandbox comparison was not executed.
 With an authorized maintainer engine checkout, add `--engine-root /path/to/sandbox`
-to execute that existing gate. That mode's exit 0 means the scoped comparison
-passed. Exit 2 means setup, incomplete evidence or failed comparison. Individual
+to execute that existing gate. That mode also requires local exit 0; it then
+returns 0 if the scoped comparison passed, or 2 for a rejected comparison.
+Local business/control failures still return 1. Individual
 leg receipts distinguish observed behavior failure (1) from setup failure (2).
-Never count missing cases or interrupted execution as passing.
+Never count missing cases or interrupted execution as passing. `manifest.json`
+binds the local run, source files, image IDs and check inventory;
+`local-result.json` records the local matrix result. The public result reader
+checks inventory and origin through the same runner; it does not regrade the
+database or create a hosted verification receipt.
+
+### Qualify the delivery assertions
+
+The existing case includes sequential replay across two workers and a second
+legitimate event to the same shopper/thread. Successful delivery checks compare
+every saved event ID, shopper, thread and text, and require no pending outbox work.
+The controlled images below also demonstrate that doing nothing, sending the
+wrong message, or suppressing subsequent events cannot satisfy those checks.
+They reuse the fixed source through an explicit build-time substitution; the
+source/output/transformer hashes are recorded inside each image.
+
+```sh
+for control in no_op wrong_recipient wrong_text suppress_after_first; do
+  docker build -t "fs-opencommerce:$control" --build-arg "CONTROL=$control" .
+done
+python3 verify/run.py --out /tmp/opencommerce-qualified-unique \
+  --fixed-image fs-opencommerce:fixed --broken-image fs-opencommerce:broken \
+  --control-image no_op=fs-opencommerce:no_op \
+  --control-image wrong_recipient=fs-opencommerce:wrong_recipient \
+  --control-image wrong_text=fs-opencommerce:wrong_text \
+  --control-image suppress_after_first=fs-opencommerce:suppress_after_first \
+  --allow-local-demo-host
+python3 verify/check-evidence.py --evidence /tmp/opencommerce-qualified-unique
+```
+
+Healthy, broken and repaired legs execute the full frozen contract. Each extra
+control executes the two sequential checks declared in `control_cases`.
+`suppress_after_first` must preserve replay deduplication while failing the second
+distinct event. The other three controls must fail both checks. These deliberate
+failures qualify the assertions; they are not defects attributed to the SDK.
+Omitting the optional control images does not qualify them.
+
+The [November 27 local qualification](evidence/2026-11-27-oss-qualification/summary.json)
+records two separate executions, including a fresh source snapshot. Both used
+the same application/controller/contract bytes and produced the same check
+outcomes. This is a single Node/PostgreSQL fixture, not multi-runtime or
+native-agent acceptance. See [contribution guidance](../CONTRIBUTING.md) for
+sanitized reports; an unqualified report remains a report until reproduced.
+
+### Bring a failure from your own workflow
+
+Start with the existing [bug report form](../.github/ISSUE_TEMPLATE/bug_report.yml).
+Name the action, the expected saved effect, what actually happened, and how you
+currently detect it. A sanitized walkthrough is enough to report a problem;
+a runnable regression is a later step. Leave credentials and customer data out.
+
+To adapt the technique, identify your trigger and event identity, then independently
+read the effect in your app's real test database or receiving service. Run the
+same check against a known incorrect implementation and the intended behavior.
+This reference runner is specific to this SDK route, schema and message sink;
+swapping its image arguments does not adapt an arbitrary application. New cases
+should use their application's existing tests, with reviewed scope and evidence.
+Reported, reproduced and qualified are separate states, and maintainer review is
+required before a contributed case is described as qualified.
 
 Read the [saved results](evidence/RESULTS.md) before interpreting a receipt.
-Maintainers with the private engine checkout can check receipts in a fresh process
-and exercise malformed-evidence rejection through the same existing gate:
+Public fresh-process readback needs no account or private engine. Maintainers
+with the private engine checkout can separately exercise the existing private
+comparison and malformed-evidence controls:
 
 ```sh
 python3 verify/check-evidence.py --evidence /tmp/opencommerce-proof-unique \

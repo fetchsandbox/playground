@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "run_id": "3e9733520be6bffa90648f0067b14b83",
+  "started_at": "2026-11-27T16:55:44.657599+00:00",
+  "contract_sha256": "90e6fac88de2735e2708420bb25921efcd255043ccdbf1d22f0ecc3be4154cb7",
+  "assertion_implementation_sha256": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+  "source_revision": "fb3c2ba1c7173e4aca2c3e60bf5b3f2d056d81ce",
+  "working_tree_dirty": false,
+  "source_sha256": {
+    "Dockerfile": "bf80d97681c55b1ef1a4d6ab6bfe52590e586bcab9842f49581353f7dabac13b",
+    "package-lock.json": "ffa95ae759e421df6f704efe198fab1937e04f56e549d5256e2194832d32564d",
+    "package.json": "e1fb1aded6568ef722205485e1bd6c340ecadee38ca8e75639484f05f59934b9",
+    "src/build-delivery.mjs": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+    "src/common.mjs": "fa7bdea9a03355a314d91463f85f6766485ba37383eb0a9082fd9eba9a344415",
+    "src/delivery-naive.mjs": "77a6379dcde7fc1b4907942d307eb5a5a51cf6ae154be292dc3386f53f65930c",
+    "src/delivery.mjs": "4631c243da7f8df3907420f23d218583a451064ac3c36fafa5383e4931672031",
+    "src/server.mjs": "0a3f9f1c2a6db70a2b396cdd13c0cfcd26c3dde7bfceb3eb0f8cd6e6dcec3a9f",
+    "src/sink.mjs": "2168e46899dad0a7c5c0d7ea5ad4bd21f3ec6979a2a928e7ebe10d37e7220cc7",
+    "verify/check-evidence.py": "1f56d6e03b5520e15d9a828b396eb643313a01a7c745bf56f960cae30a66017d",
+    "verify/contract.json": "e5234dddf4d657987cb2eb6c642f1eb852dec339cce384f8ea06b827be89e263",
+    "verify/request.mjs": "3ce3e6c69749627428dd749cae2fca84ae142dfeb136cd202966312a6cc76230",
+    "verify/run.py": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+    "verify/schema.sql": "16f1832a020a85cbeff1de21007f2f0a0b78ffcc43a10d7cfaef1a621eb7c25c",
+    "verify/sdk-contract.test.mjs": "e8207cb0ca0b3d8a8430edd8378d45d513bfd631efed03d49065743d2f4975b1",
+    "verify/test_results.py": "510b0dc383c4a7043c64a96cae81f8c6a5229fe63718d5bfd3108f199b6e15cc"
+  },
+  "command": [
+    "/opt/homebrew/opt/python@3.13/bin/python3.13",
+    "verify/run.py",
+    "--out",
+    "/private/tmp/fetchsandbox-oss-implementation-20261127/fresh-replay",
+    "--fixed-image",
+    "fs-opencommerce:replay-fixed",
+    "--broken-image",
+    "fs-opencommerce:replay-broken",
+    "--control-image",
+    "no_op=fs-opencommerce:replay-no_op",
+    "--control-image",
+    "wrong_recipient=fs-opencommerce:replay-wrong_recipient",
+    "--control-image",
+    "wrong_text=fs-opencommerce:replay-wrong_text",
+    "--control-image",
+    "suppress_after_first=fs-opencommerce:replay-suppress_after_first"
+  ],
+  "legs": [
+    {
+      "label": "healthy",
+      "image_id": "sha256:aa8013487e3df6df6a04e1c63c8bbe6485efc9e920793bf354affa75f26f017b",
+      "case_ids": [
+        "same_worker_replay",
+        "cross_worker_replay",
+        "distinct_event_same_thread",
+        "concurrent_workers",
+        "restart_replay",
+        "crash_after_inbox",
+        "crash_after_sink",
+        "sink_failure",
+        "lost_sink_response",
+        "invalid_signature",
+        "stale_signature",
+        "expired_message",
+        "shopper_thread_isolation",
+        "conflicting_event",
+        "database_failure_retry"
+      ],
+      "required_failures": []
+    },
+    {
+      "label": "broken",
+      "image_id": "sha256:16a7d040c963c9774b2b8b66d81c29b1963e027c3c526e084c737ee9ad40f50b",
+      "case_ids": [
+        "same_worker_replay",
+        "cross_worker_replay",
+        "distinct_event_same_thread",
+        "concurrent_workers",
+        "restart_replay",
+        "crash_after_inbox",
+        "crash_after_sink",
+        "sink_failure",
+        "lost_sink_response",
+        "invalid_signature",
+        "stale_signature",
+        "expired_message",
+        "shopper_thread_isolation",
+        "conflicting_event",
+        "database_failure_retry"
+      ],
+      "required_failures": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ]
+    },
+    {
+      "label": "repaired",
+      "image_id": "sha256:aa8013487e3df6df6a04e1c63c8bbe6485efc9e920793bf354affa75f26f017b",
+      "case_ids": [
+        "same_worker_replay",
+        "cross_worker_replay",
+        "distinct_event_same_thread",
+        "concurrent_workers",
+        "restart_replay",
+        "crash_after_inbox",
+        "crash_after_sink",
+        "sink_failure",
+        "lost_sink_response",
+        "invalid_signature",
+        "stale_signature",
+        "expired_message",
+        "shopper_thread_isolation",
+        "conflicting_event",
+        "database_failure_retry"
+      ],
+      "required_failures": []
+    },
+    {
+      "label": "no_op",
+      "image_id": "sha256:a35bf7ed95c168b468045cb30078db7aefa0afd41ff007d00fb4c8eb488355d4",
+      "case_ids": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ],
+      "required_failures": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ]
+    },
+    {
+      "label": "wrong_recipient",
+      "image_id": "sha256:5ae05eac2595013e145de39a843a080199f1c689e1a12ad64ac2cd1ebf4e3125",
+      "case_ids": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ],
+      "required_failures": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ]
+    },
+    {
+      "label": "wrong_text",
+      "image_id": "sha256:17ba6564e5d4cb91c6a4f28cdb58d59fb899dd49c245c50459d78442f610a5a8",
+      "case_ids": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ],
+      "required_failures": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ]
+    },
+    {
+      "label": "suppress_after_first",
+      "image_id": "sha256:f9331ede68bb1f62073c4b370aba1d2e44d1f43ef2d1844c07bac49781f3654b",
+      "case_ids": [
+        "cross_worker_replay",
+        "distinct_event_same_thread"
+      ],
+      "required_failures": [
+        "distinct_event_same_thread"
+      ]
+    }
+  ],
+  "deployed": false,
+  "finished_at": "2026-11-27T16:57:51.476782+00:00"
+}

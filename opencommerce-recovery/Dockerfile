@@ -5,6 +5,7 @@ RUN npm ci --ignore-scripts --omit=dev
 COPY src ./src
 COPY verify/request.mjs ./verify/request.mjs
 ARG DELIVERY=delivery.mjs
-RUN cp src/${DELIVERY} /tmp/delivery.mjs && cp /tmp/delivery.mjs src/delivery.mjs && rm /tmp/delivery.mjs
+ARG CONTROL=none
+RUN node src/build-delivery.mjs "$DELIVERY" "$CONTROL" && node --check src/delivery.mjs
 USER node
 CMD ["node","src/server.mjs"]

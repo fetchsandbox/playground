@@ -41,9 +41,79 @@ def until(f,timeout=12):
         time.sleep(.12)
     return last
 
+def local_result(receipts, contract, manifest):
+    """Check local execution completeness, not business truth or hosted attestation.
+
+    Run.case owns the assertions. This function checks their recorded inventory
+    and origin; editable JSON is not an authenticated execution certificate.
+    """
+    issues=[]
+    def require(ok, issue):
+        if not ok: issues.append(issue)
+    try:
+        cases=[c['id'] for c in contract['cases']]
+        require(bool(cases) and len(cases)==len(set(cases)), 'contract_case_inventory')
+        require(isinstance(manifest['source_sha256'],dict) and bool(manifest['source_sha256']) and
+          all(isinstance(k,str) and isinstance(v,str) and len(v)==64 and all(x in '0123456789abcdef' for x in v) for k,v in manifest['source_sha256'].items()), 'source_hash_inventory')
+        require(manifest['contract_sha256']==digest(canonical(contract)), 'contract_identity')
+        legs=manifest['legs']; labels=[leg['label'] for leg in legs]
+        require({'healthy','broken','repaired'}<=set(labels) and set(labels)<={'healthy','broken','repaired',*contract['control_failures']} and
+          len(labels)==len(set(labels)) and set(receipts)==set(labels), 'leg_inventory')
+        start=datetime.fromisoformat(manifest['started_at']); end=datetime.fromisoformat(manifest['finished_at'])
+        require(start.tzinfo is not None and end.tzinfo is not None and start<=end, 'run_time')
+        for leg in legs:
+            label=leg['label']; r=receipts[label]; required=leg['case_ids']
+            require(bool(required) and len(required)==len(set(required)) and set(required)<=set(cases), label+':required_cases')
+            require(set(leg['required_failures'])<=set(required), label+':negative_inventory')
+            scoped=label in contract['control_failures']
+            require(required==(contract['control_cases'] if scoped else cases), label+':contract_inventory')
+            require(leg['required_failures']==contract['control_failures'].get(label,contract['broken_required_failures'] if label=='broken' else []), label+':contract_negative_inventory')
+            for key in ('run_id','contract_sha256','assertion_implementation_sha256','source_revision','source_sha256'):
+                require(bool(manifest[key]) and r[key]==manifest[key], label+':'+key)
+            require(r['leg']==label and r['workflow']==contract['workflow'] and r['available'] is True, label+':execution_identity')
+            require(start<=datetime.fromisoformat(r['started_at'])<=datetime.fromisoformat(r['finished_at'])<=end, label+':time')
+            observed=r['cases']; ids=[c['name'] for c in observed]
+            require(len(ids)==len(set(ids)) and set(ids)==set(required), label+':observed_cases')
+            require(all(type(c['held']) is bool for c in observed), label+':boolean_outcomes')
+            for c in observed:
+                state=c['observed'].get('state', c['observed'].get('after'))
+                require(isinstance(state,dict) and all(type(state.get(k)) is int and state[k]>=0 for k in ('inbox','outbox_pending','messages','attempts')) and isinstance(state.get('routes'),list), label+':observation')
+                if isinstance(state,dict) and isinstance(state.get('routes'),list):
+                    require(all(isinstance(row,dict) and all(isinstance(row.get(k),str) for k in ('event_id','shopper_id','thread_id','text')) for row in state['routes']), label+':observation_rows')
+                    origin=state['observation']
+                    require(origin['run_id']==manifest['run_id'] and origin['leg']==label and
+                      datetime.fromisoformat(r['started_at'])<=datetime.fromisoformat(origin['observed_at'])<=datetime.fromisoformat(r['finished_at']), label+':observation_origin')
+            require(type(r['exit_code']) is int and r['exit_code'] in (0,1), label+':execution_exit')
+            require(r['exit_code']==(0 if observed and all(c['held'] is True for c in observed) else 1), label+':exit_consistency')
+            require(isinstance(r['cleanup'],dict) and r['cleanup'].get('containers_remaining') is False and r['cleanup'].get('networks_remaining') is False, label+':cleanup')
+            runtime=r['runtime']
+            require(runtime['app_image_id']==leg['image_id'], label+':image_identity')
+            require(runtime['internal_network'] is True and runtime['host_mounts']==[] and runtime['published_ports']=={} and runtime['no_provider_credentials'] is True, label+':isolation')
+            build=runtime['delivery_build'];delivery='delivery-naive.mjs' if label=='broken' else 'delivery.mjs'
+            require(build['control']==(label if scoped else 'none') and build['delivery_source']==delivery, label+':control_identity')
+            require(build['source_sha256']==manifest['source_sha256']['src/'+delivery] and
+              build['transformer_sha256']==manifest['source_sha256']['src/build-delivery.mjs'], label+':build_source_identity')
+    except (KeyError,TypeError,ValueError,AttributeError):
+        issues.append('missing_or_malformed_evidence')
+    if issues:
+        return {'state':'inconclusive','exit_code':2,'issues':sorted(set(issues)), 'scope':'local execution records; no hosted attestation'}
+    for leg in legs:
+        r=receipts[leg['label']]; failed={c['name'] for c in r['cases'] if not c['held']}
+        if leg['label'] in contract['control_failures']:
+            require(set(leg['required_failures'])==failed, leg['label']+':control_outcomes_differ')
+        elif leg['required_failures']:
+            require(set(leg['required_failures'])<=failed, leg['label']+':negative_control_not_detected')
+        else:
+            require(not failed, leg['label']+':business_checks_failed')
+    return {'state':'failed' if issues else 'passed','exit_code':1 if issues else 0,'issues':issues,
+      'controls_executed':sorted(set(labels)&set(contract['control_failures'])),
+      'controls_not_executed':sorted(set(contract['control_failures'])-set(labels)),
+      'scope':'local execution records; no hosted attestation'}
+
 class Run:
-    def __init__(self,label,image,out):
+    def __init__(self,label,image,out,manifest=None,case_ids=None):
         self.label,self.image,self.out=label,image,out
+        self.case_ids=[c['id'] for c in CONTRACT['cases']] if case_ids is None else case_ids
         self.prefix=f'fsoc-{label}-{secrets.token_hex(4)}'
         self.net=self.prefix+'-net';self.pg=self.prefix+'-db';self.sink=self.prefix+'-sink';self.observer=self.prefix+'-observer'
         self.names=[];self.apps=[]
@@ -54,6 +124,8 @@ class Run:
           'available':False,'exit_code':2,'cases':[],'scope':CONTRACT['scope'],'sdk':CONTRACT['sdk'],
           'started_at':datetime.now(timezone.utc).isoformat(),'owner_release_approval':False,
           'source_revision':cmd(['git','rev-parse','HEAD'],check=False).stdout.strip()}
+        if manifest:
+            self.receipt.update({k:manifest[k] for k in ('run_id','contract_sha256','assertion_implementation_sha256','source_revision','source_sha256')})
     def sql(self,db,sql):
         r=docker('exec','-i',self.pg,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',db,'-At',data=sql,timeout=15)
         return r.stdout.strip()
@@ -71,7 +143,9 @@ class Run:
             sig=hmac.new(self.webhook.encode(),f'{stamp}.{body}'.encode(),hashlib.sha256).hexdigest()
             data.update(method='POST',body=body,headers={'content-type':'application/json',
               'agentcard-signature':f't={stamp},v1={"0"*64 if invalid else sig}'})
-        return json.loads(docker('exec','-i',self.observer,'node','verify/request.mjs',data=json.dumps(data),timeout=8).stdout)
+        response=json.loads(docker('exec','-i',self.observer,'node','verify/request.mjs',data=json.dumps(data),timeout=8).stdout)
+        if path!='/health' and type(response.get('status')) is not int:raise RuntimeError('request_observation_unavailable')
+        return response
     def start(self):
         docker('network','create','--internal',self.net)
         self.names.append(self.pg)
@@ -111,6 +185,8 @@ class Run:
               'no_provider_credentials':True,'mode':'sandbox-fixture-only'}
             self.receipt['runtime']['postgres_image_id']=json.loads(docker('inspect',self.pg).stdout)[0]['Image']
             self.receipt['runtime']['postgres_version']=docker('exec',self.pg,'postgres','--version').stdout.strip()
+            self.receipt['runtime']['node_version']=docker('exec',self.observer,'node','--version').stdout.strip()
+            self.receipt['runtime']['delivery_build']=json.loads(docker('exec',self.observer,'cat','delivery-build.json').stdout)
             # Assert transport isolation; these are controls, not business outcomes.
             if self.receipt['runtime']['host_mounts'] or self.receipt['runtime']['published_ports']:raise RuntimeError('isolation_contract_failed')
     def reset(self):
@@ -118,24 +194,32 @@ class Run:
         self.sql('app','TRUNCATE inbox,outbox,rejections;')
         self.sql('sink','TRUNCATE messages,attempts,controls;')
     def message(self,eid,shopper='a',thread=None,text='Your test order was confirmed.'):
-        return {'id':eid,'type':'purchase.message','created':int(time.time()),'livemode':False,
+        return {'id':eid,'type':'purchase.message','created':CONTRACT['input_created_epoch'],'livemode':False,
           'data':{'kind':'order_placed','user_id':f'provider-{shopper}','external_user_id':f'shopper-{shopper}',
             'thread_id':thread or f'thread-{shopper}','text':text,'connection':{'client_id':'demo-client'},
             'facts':{'order_id':f'order-{eid}','merchant_name':'Demo Store','currency':'usd','total_cents':2500}}}
     def state(self):
-        return {'inbox':self.number('app','SELECT count(*) FROM inbox;'),
+        state={'inbox':self.number('app','SELECT count(*) FROM inbox;'),
           'outbox_pending':self.number('app','SELECT count(*) FROM outbox WHERE delivered_at IS NULL;'),
           'messages':self.number('sink','SELECT count(*) FROM messages;'),
           'attempts':self.number('sink','SELECT count(*) FROM attempts;'),
           'routes':json.loads(self.sql('sink',"SELECT coalesce(json_agg(x ORDER BY event_id),'[]') FROM (SELECT event_id,shopper_id,thread_id,text FROM messages) x;"))}
+        state['observation']={'run_id':self.receipt.get('run_id',self.prefix),'leg':self.label,
+          'database_container':self.pg,'observed_at':datetime.now(timezone.utc).isoformat(),
+          'method':'fresh psql processes after trigger; synthetic local fixture'}
+        return state
     def settled(self,count,timeout=3):
         until(lambda:self.number('sink','SELECT count(*) FROM messages;')>=count,timeout)
         time.sleep(.35)
         return self.state()
+    def exact_messages(self,state,events):
+        expected=sorted([{'event_id':e['id'],'shopper_id':e['data']['external_user_id'],
+          'thread_id':e['data']['thread_id'],'text':e['data']['text']} for e in events],key=lambda r:r['event_id'])
+        return state['messages']==len(expected) and state['routes']==expected and state['outbox_pending']==0
     def paused(self,app,phase):
         if not until(lambda:f'"checkpoint":"{phase}"' in docker('logs',app).stdout.replace(' ',''),4):raise RuntimeError('fault_checkpoint_not_reached')
     def case(self,name):
-        self.reset();eid='evt_'+name;event=self.message(eid);details={};expected={}
+        self.reset();eid='evt_'+self.receipt.get('run_id',self.prefix)+'_'+name;event=self.message(eid);details={};expected={}
         if name in ('crash_after_inbox','crash_after_sink'):
             phase='after-inbox' if name=='crash_after_inbox' else 'after-sink'
             # Only one worker may claim this event until the observed crash.
@@ -147,47 +231,59 @@ class Run:
             expected={'ack':200,'crash_exit':137,'messages_before':0 if phase=='after-inbox' else 1,'messages_after':1}
             details={'ack':ack['status'],'crash_exit':killed,'messages_before':before['messages'],'messages_after':after['messages'],
               'inbox_before':before['inbox'],'after':after,'redeliveries_after_restart':0}
-            held=all(details[k]==v for k,v in expected.items()) and before['inbox']==1 and after['outbox_pending']==0
+            held=all(details[k]==v for k,v in expected.items()) and before['inbox']==1 and self.exact_messages(after,[event])
         else:
             self.apps_up();a,b=self.apps
             if name=='same_worker_replay':
                 replies=[self.request(a,'/webhooks/agentcard',event) for _ in range(2)];s=self.settled(1)
-                held=all(r['status']==200 for r in replies) and s['messages']==1
+                held=all(r['status']==200 for r in replies) and self.exact_messages(s,[event])
+            elif name in ('cross_worker_replay','distinct_event_same_thread'):
+                first=self.request(a,'/webhooks/agentcard',event);before=self.settled(1)
+                second=self.request(b,'/webhooks/agentcard',event)
+                events=[event]
+                if name=='distinct_event_same_thread':
+                    next_event=self.message(eid+'_next',text='Your second test order was shipped.')
+                    events.append(next_event);third=self.request(b,'/webhooks/agentcard',next_event)
+                    details['distinct_http_status']=third['status']
+                s=self.settled(len(events))
+                details.update(first_state=before,http_statuses=[first['status'],second['status']])
+                held=first['status']==second['status']==200 and self.exact_messages(before,[event]) and self.exact_messages(s,events)
+                if name=='distinct_event_same_thread':held=held and third['status']==200
             elif name=='concurrent_workers':
                 with concurrent.futures.ThreadPoolExecutor(2) as pool:replies=list(pool.map(lambda n:self.request(n,'/webhooks/agentcard',event),[a,b]))
-                s=self.settled(1);held=all(r['status']==200 for r in replies) and s['messages']==1
+                s=self.settled(1);held=all(r['status']==200 for r in replies) and self.exact_messages(s,[event])
             elif name=='restart_replay':
                 first=self.request(a,'/webhooks/agentcard',event);self.settled(1)
                 self.stop_apps();self.apps_up();second=self.request(self.apps[0],'/webhooks/agentcard',event);s=self.settled(1)
-                held=first['status']==second['status']==200 and s['messages']==1
+                held=first['status']==second['status']==200 and self.exact_messages(s,[event])
             elif name in ('sink_failure','lost_sink_response'):
                 action='fail-once' if name=='sink_failure' else 'lose-response'
                 self.sql('sink',f"INSERT INTO controls VALUES('{eid}','{action}');")
                 reply=self.request(a,'/webhooks/agentcard',event);s=self.settled(1)
-                held=reply['status']==200 and s['messages']==1 and s['attempts']>=2
+                held=reply['status']==200 and self.exact_messages(s,[event]) and s['attempts']>=2
             elif name in ('invalid_signature','stale_signature','expired_message'):
                 if name=='expired_message':event['data']['facts']['valid_until']='2000-01-01T00:00:00Z'
                 reply=self.request(a,'/webhooks/agentcard',event,invalid=name=='invalid_signature',stale=name=='stale_signature')
-                s=self.settled(0);held=reply['status']==(200 if name=='expired_message' else 400) and s['messages']==s['inbox']==0
+                s=self.settled(0);held=reply['status']==(200 if name=='expired_message' else 400) and self.exact_messages(s,[]) and s['inbox']==0
             elif name=='shopper_thread_isolation':
-                events=[event,self.message(eid+'_b','b'),self.message(eid+'_a2','a','thread-a2'),self.message(eid+'_mismatch','a','thread-b')]
+                events=[event,self.message(eid+'_b','b',text='Shopper B update.'),self.message(eid+'_a2','a','thread-a2',text='Second thread update.'),self.message(eid+'_mismatch','a','thread-b')]
                 replies=[self.request(a,'/webhooks/agentcard',e) for e in events];s=self.settled(3)
-                routes={(x['shopper_id'],x['thread_id']) for x in s['routes']}
-                held=all(r['status']==200 for r in replies) and s['messages']==3 and routes=={('shopper-a','thread-a'),('shopper-b','thread-b'),('shopper-a','thread-a2')}
+                held=all(r['status']==200 for r in replies) and self.exact_messages(s,events[:3])
             elif name=='conflicting_event':
                 self.request(a,'/webhooks/agentcard',event);self.settled(1)
                 changed=self.message(eid,text='Different order outcome.');reply=self.request(b,'/webhooks/agentcard',changed);s=self.settled(1)
-                held=reply['status']==500 and s['messages']==1 and s['routes'][0]['text']==event['data']['text']
+                held=reply['status']==500 and self.exact_messages(s,[event])
             elif name=='database_failure_retry':
                 self.sql('postgres',"ALTER ROLE app NOLOGIN;SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='app';")
                 failed=self.request(a,'/webhooks/agentcard',event)
                 self.sql('postgres','ALTER ROLE app LOGIN;')
                 recovered=self.request(a,'/webhooks/agentcard',event);s=self.settled(1)
-                held=failed['status']==500 and recovered['status']==200 and s['messages']==1
+                held=failed['status']==500 and recovered['status']==200 and self.exact_messages(s,[event])
                 details['unavailable_status']=failed['status'];details['recovered_status']=recovered['status']
             else:raise RuntimeError('unknown_case')
             details.update(state=s)
             if 'reply' in locals():details['http_status']=reply['status']
+            if 'replies' in locals():details['http_statuses']=[r['status'] for r in replies]
         return {'name':name,'held':bool(held),'expected':expected or next(c['expected'] for c in CONTRACT['cases'] if c['id']==name),'observed':details}
     def cleanup(self):
         for n in reversed(self.names):docker('rm','-f',n,check=False,timeout=15)
@@ -199,31 +295,68 @@ class Run:
         self.out.mkdir(parents=True,exist_ok=False)
         try:
             self.start()
-            for case in CONTRACT['cases']:
-                result=self.case(case['id']);self.receipt['cases'].append(result)
+            if not self.case_ids:raise RuntimeError('empty_case_inventory')
+            for case_id in self.case_ids:
+                self.receipt['setup_stage']='case:'+case_id
+                result=self.case(case_id);self.receipt['cases'].append(result)
                 save(self.out/'receipt.json',self.receipt)
-                print(self.label,case['id'],'PASS' if result['held'] else 'FAIL',flush=True)
+                print(self.label,case_id,'PASS' if result['held'] else 'FAIL',flush=True)
             self.receipt['exit_code']=0 if all(c['held'] for c in self.receipt['cases']) else 1
         except Exception as e:
             self.receipt['error_class']=type(e).__name__;self.receipt['error_stage']='setup_or_controller';self.receipt['exit_code']=2
             print(self.label,'SETUP/CONTROLLER ERROR',str(e),flush=True)
         finally:
-            self.cleanup();self.receipt['finished_at']=datetime.now(timezone.utc).isoformat();save(self.out/'receipt.json',self.receipt)
+            self.receipt['execution_exit_code']=self.receipt['exit_code']
+            try:
+                self.cleanup()
+                if self.receipt['cleanup']!={'containers_remaining':False,'networks_remaining':False}:self.receipt['exit_code']=2
+            except Exception as e:
+                self.receipt['cleanup']={'containers_remaining':None,'networks_remaining':None}
+                self.receipt['cleanup_error_class']=type(e).__name__;self.receipt['exit_code']=2
+            self.receipt['finished_at']=datetime.now(timezone.utc).isoformat();save(self.out/'receipt.json',self.receipt)
         return self.receipt
 
-if __name__=='__main__':
+def main():
     p=argparse.ArgumentParser();p.add_argument('--out',required=True);p.add_argument('--fixed-image',required=True);p.add_argument('--broken-image',required=True)
     p.add_argument('--engine-root',help='Optional maintained private FetchSandbox engine checkout; no replacement gate is included')
     p.add_argument('--allow-local-demo-host',action='store_true',help='Explicitly use your own disposable local Docker daemon; never a production daemon')
+    p.add_argument('--control-image',action='append',default=[],metavar='CONTROL=IMAGE',help='Optional controlled application image; separate scoped leg under this contract')
     a=p.parse_args()
     selected_host=os.environ.get('DOCKER_HOST','')
     if selected_host!=DOCKER_HOST and not (a.allow_local_demo_host and selected_host.startswith('unix://')):
-        raise SystemExit('dedicated pilot Docker host required; for your own local disposable daemon set DOCKER_HOST and explicitly pass --allow-local-demo-host')
+        print('SETUP ERROR: dedicated local Docker host required; set DOCKER_HOST and explicitly pass --allow-local-demo-host for your own disposable daemon',file=sys.stderr)
+        return 2
     out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=False)
-    receipts={}
-    for label,image in [('healthy',a.fixed_image),('broken',a.broken_image),('repaired',a.fixed_image)]:
-        receipts[label]=Run(label,image,out/label).execute()
-    if a.engine_root:
+    source_files=sorted(p for p in ROOT.rglob('*') if p.is_file() and
+      (p.parent==ROOT and p.name in ('Dockerfile','package.json','package-lock.json') or
+       p.parent in (ROOT/'src',ROOT/'verify') and p.suffix in ('.mjs','.py','.sql','.json')))
+    manifest={'schema_version':1,'run_id':secrets.token_hex(16),'started_at':datetime.now(timezone.utc).isoformat(),
+      'contract_sha256':digest(canonical(CONTRACT)),'assertion_implementation_sha256':digest(Path(__file__).read_bytes()),
+      'source_revision':cmd(['git','-C',str(ROOT),'rev-parse','HEAD']).stdout.strip(),
+      'working_tree_dirty':bool(cmd(['git','-C',str(ROOT),'status','--porcelain']).stdout.strip()),
+      'source_sha256':{str(p.relative_to(ROOT)):digest(p.read_bytes()) for p in source_files},
+      'command':[sys.executable,*sys.argv],'legs':[],'deployed':False}
+    receipts={};images=[('healthy',a.fixed_image),('broken',a.broken_image),('repaired',a.fixed_image)]
+    for value in a.control_image:
+        label,sep,image=value.partition('=')
+        if not sep or label not in CONTRACT['control_failures'] or label in {x[0] for x in images}:
+            p.error('control image must use one unique declared CONTROL=IMAGE')
+        images.append((label,image))
+    try:
+        for label,image in images:
+            image_id=json.loads(docker('image','inspect',image).stdout)[0]['Id']
+            manifest['legs'].append({'label':label,'image_id':image_id,
+              'case_ids':CONTRACT['control_cases'] if label in CONTRACT['control_failures'] else [c['id'] for c in CONTRACT['cases']],
+              'required_failures':CONTRACT['control_failures'].get(label,CONTRACT['broken_required_failures'] if label=='broken' else [])})
+        save(out/'manifest.json',manifest);save(out/'contract.json',CONTRACT)
+        for leg in manifest['legs']:
+            receipts[leg['label']]=Run(leg['label'],leg['image_id'],out/leg['label'],manifest,leg['case_ids']).execute()
+    except Exception as e:
+        manifest['setup_error_class']=type(e).__name__
+    manifest['finished_at']=datetime.now(timezone.utc).isoformat();save(out/'manifest.json',manifest);save(out/'contract.json',CONTRACT)
+    result=local_result(receipts,CONTRACT,manifest)
+    save(out/'local-result.json',result)
+    if a.engine_root and result['exit_code']!=2:
         sys.path[:0]=[a.engine_root,str(Path(a.engine_root)/'backend')]
         from verification_factory.comparison import compare_control_receipts
         comparison=compare_control_receipts(receipts['healthy'],receipts['broken'],receipts['repaired'],
@@ -237,9 +370,17 @@ if __name__=='__main__':
     readback={k:json.loads((out/k/'receipt.json').read_text())==v for k,v in receipts.items()}
     save(out/'readback.json',readback)
     print(json.dumps(comparison),flush=True)
-    if not all(readback.values()) or any(len(r['cases'])!=len(CONTRACT['cases']) or r['exit_code']==2 for r in receipts.values()):
-        sys.exit(2)
+    if not all(readback.values()):return 2
+    if result['exit_code']!=0:return result['exit_code']
     if a.engine_root:
-        sys.exit(0 if comparison['gate']['green_allowed'] else 2)
+        return 0 if comparison['gate']['green_allowed'] else 2
     # Ordinary application test exit status, not a substitute proof verdict.
-    sys.exit(0 if receipts['healthy']['exit_code']==receipts['repaired']['exit_code']==0 and receipts['broken']['exit_code']==1 else 1)
+    return result['exit_code']
+
+if __name__=='__main__':
+    try:
+        code=main()
+    except Exception as error:
+        print('SETUP/RESULT ERROR: '+type(error).__name__,file=sys.stderr)
+        code=2
+    sys.exit(code)

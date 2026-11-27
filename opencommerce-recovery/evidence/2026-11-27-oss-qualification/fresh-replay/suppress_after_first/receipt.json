@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "workflow": "opencommerce-shopper-message-recovery",
+  "leg": "suppress_after_first",
+  "contract_sha256": "90e6fac88de2735e2708420bb25921efcd255043ccdbf1d22f0ecc3be4154cb7",
+  "assertion_implementation_sha256": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+  "available": true,
+  "exit_code": 1,
+  "cases": [
+    {
+      "name": "cross_worker_replay",
+      "held": true,
+      "expected": "Sequential deliveries to two different workers both acknowledge; exact event/shopper/thread/text is committed once and no outbox work remains",
+      "observed": {
+        "first_state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_cross_worker_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "suppress_after_first",
+            "database_container": "fsoc-suppress_after_first-2b7ede71-db",
+            "observed_at": "2026-11-27T16:57:45.318030+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ],
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_cross_worker_replay",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "suppress_after_first",
+            "database_container": "fsoc-suppress_after_first-2b7ede71-db",
+            "observed_at": "2026-11-27T16:57:46.042974+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    },
+    {
+      "name": "distinct_event_same_thread",
+      "held": false,
+      "expected": "Replay A on another worker, then distinct event B to the same shopper/thread; both exact messages remain and no outbox work remains",
+      "observed": {
+        "distinct_http_status": 200,
+        "first_state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_distinct_event_same_thread",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "suppress_after_first",
+            "database_container": "fsoc-suppress_after_first-2b7ede71-db",
+            "observed_at": "2026-11-27T16:57:47.272764+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        },
+        "http_statuses": [
+          200,
+          200
+        ],
+        "state": {
+          "inbox": 1,
+          "outbox_pending": 0,
+          "messages": 1,
+          "attempts": 1,
+          "routes": [
+            {
+              "event_id": "evt_3e9733520be6bffa90648f0067b14b83_distinct_event_same_thread",
+              "shopper_id": "shopper-a",
+              "thread_id": "thread-a",
+              "text": "Your test order was confirmed."
+            }
+          ],
+          "observation": {
+            "run_id": "3e9733520be6bffa90648f0067b14b83",
+            "leg": "suppress_after_first",
+            "database_container": "fsoc-suppress_after_first-2b7ede71-db",
+            "observed_at": "2026-11-27T16:57:51.060927+00:00",
+            "method": "fresh psql processes after trigger; synthetic local fixture"
+          }
+        }
+      }
+    }
+  ],
+  "scope": "Local application integration with unmodified Commerce SDK and synthetic signed events; no Agentcard API, merchant order, charge or real inbox",
+  "sdk": "@agent-cards/commerce-sdk@0.18.5",
+  "started_at": "2026-11-27T16:57:42.851198+00:00",
+  "owner_release_approval": false,
+  "source_revision": "fb3c2ba1c7173e4aca2c3e60bf5b3f2d056d81ce",
+  "run_id": "3e9733520be6bffa90648f0067b14b83",
+  "source_sha256": {
+    "Dockerfile": "bf80d97681c55b1ef1a4d6ab6bfe52590e586bcab9842f49581353f7dabac13b",
+    "package-lock.json": "ffa95ae759e421df6f704efe198fab1937e04f56e549d5256e2194832d32564d",
+    "package.json": "e1fb1aded6568ef722205485e1bd6c340ecadee38ca8e75639484f05f59934b9",
+    "src/build-delivery.mjs": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+    "src/common.mjs": "fa7bdea9a03355a314d91463f85f6766485ba37383eb0a9082fd9eba9a344415",
+    "src/delivery-naive.mjs": "77a6379dcde7fc1b4907942d307eb5a5a51cf6ae154be292dc3386f53f65930c",
+    "src/delivery.mjs": "4631c243da7f8df3907420f23d218583a451064ac3c36fafa5383e4931672031",
+    "src/server.mjs": "0a3f9f1c2a6db70a2b396cdd13c0cfcd26c3dde7bfceb3eb0f8cd6e6dcec3a9f",
+    "src/sink.mjs": "2168e46899dad0a7c5c0d7ea5ad4bd21f3ec6979a2a928e7ebe10d37e7220cc7",
+    "verify/check-evidence.py": "1f56d6e03b5520e15d9a828b396eb643313a01a7c745bf56f960cae30a66017d",
+    "verify/contract.json": "e5234dddf4d657987cb2eb6c642f1eb852dec339cce384f8ea06b827be89e263",
+    "verify/request.mjs": "3ce3e6c69749627428dd749cae2fca84ae142dfeb136cd202966312a6cc76230",
+    "verify/run.py": "91a01fb5c421d3e96561062082de197fd412d3898dc3fe204cf7d035ac35914a",
+    "verify/schema.sql": "16f1832a020a85cbeff1de21007f2f0a0b78ffcc43a10d7cfaef1a621eb7c25c",
+    "verify/sdk-contract.test.mjs": "e8207cb0ca0b3d8a8430edd8378d45d513bfd631efed03d49065743d2f4975b1",
+    "verify/test_results.py": "510b0dc383c4a7043c64a96cae81f8c6a5229fe63718d5bfd3108f199b6e15cc"
+  },
+  "setup_stage": "case:distinct_event_same_thread",
+  "runtime": {
+    "internal_network": true,
+    "host_mounts": [],
+    "published_ports": {},
+    "app_image_id": "sha256:f9331ede68bb1f62073c4b370aba1d2e44d1f43ef2d1844c07bac49781f3654b",
+    "cap_drop": [
+      "ALL"
+    ],
+    "security_opt": [
+      "no-new-privileges"
+    ],
+    "readonly_root": true,
+    "memory": 268435456,
+    "pids_limit": 80,
+    "nanocpus": 1000000000,
+    "no_provider_credentials": true,
+    "mode": "sandbox-fixture-only",
+    "postgres_image_id": "sha256:e8a07d2c7579b038938cdba6c539e580e5001caf9ea203d397b5cc83e76bd938",
+    "postgres_version": "postgres (PostgreSQL) 16.15 (Debian 16.15-1.pgdg12+2)",
+    "node_version": "v22.23.4",
+    "delivery_build": {
+      "schema_version": 1,
+      "delivery_source": "delivery.mjs",
+      "control": "suppress_after_first",
+      "source_sha256": "4631c243da7f8df3907420f23d218583a451064ac3c36fafa5383e4931672031",
+      "delivery_sha256": "36ae83d20b0c6254050ea10ee43548d3c1ccf11037678d5f9beea328d8d5cdbe",
+      "transformer_sha256": "342d47414376e77c0bbb59275c416592d36aa662d09fdc1d42ca9b6e481e4996",
+      "scope": "controlled application defect; sequential case qualification only"
+    }
+  },
+  "execution_exit_code": 1,
+  "cleanup": {
+    "containers_remaining": false,
+    "networks_remaining": false
+  },
+  "finished_at": "2026-11-27T16:57:51.476268+00:00"
+}
