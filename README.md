@@ -5,11 +5,12 @@ use to test agent-built applications with [FetchSandbox](https://fetchsandbox.co
 
 **[Workflow catalog](docs/WORKFLOWS.md)** · **[Adopt a workflow](docs/ADOPTING.md)** · **[Verification guide](docs/VERIFICATION.md)** · **[What twins can't prove yet](docs/FETCHSANDBOX_GAPS.md)** · **[Contributing](CONTRIBUTING.md)**
 
-Want a local failure case first? **[Replay webhook-to-message recovery](opencommerce-recovery/README.md#first-replay)**
-with Git, Python 3 and a local Docker daemon. No FetchSandbox account or provider
-key is needed. Inspect the deliberately defective and corrected implementations,
-then the separately captured PostgreSQL message state. This is one reference
-case, with its own setup and measured limits.
+**[Shopper-message recovery preview](opencommerce-recovery/README.md#first-replay)**
+contains deliberately defective and corrected implementations with separately
+captured PostgreSQL message state. Community replay is on hold while the pinned
+proprietary SDK's permission for standalone synthetic use is resolved. The
+repository's MIT license does not grant rights to that dependency. The saved local
+results remain scoped evidence, not unrestricted reuse permission.
 
 ## What's here
 

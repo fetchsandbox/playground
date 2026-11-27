@@ -40,10 +40,19 @@ from the pinned public contract, not captured live-provider payloads.
 
 ## First replay
 
+**Community replay hold, November 27:** the pinned SDK's installed `LICENSE`
+limits installation and execution to using Agentcard's services under terms
+accepted at signup. Permission for general standalone synthetic reuse has not
+been established. The repository's MIT license does not extend to that SDK.
+The commands below document the measured setup; they are not an invitation to
+install or run it without applicable permission. This hold does not change the
+recorded local outcomes. An SDK-independent entry point would need fresh proof.
+
 Requires **Git, Python 3 and a running disposable local Docker daemon**. Node 22,
 PostgreSQL and the locked npm dependencies run inside the images. You do not need
 host Node/npm, a FetchSandbox account, a private checkout or provider credentials
-for this replay. Builds download public container images and npm packages.
+at runtime for this replay. That technical property does not establish dependency
+usage rights. Builds download public container images and npm packages.
 
 Choose your own local development Docker context before running this block. The
 runner accepts a local Unix socket; it refuses a remote TCP host. Do not select a
@@ -223,5 +232,9 @@ provider setup must remain visible.
 - [Listener restart/cursor behavior](https://docs.agentcard.com/api-reference/commerce-sdk/listen)
 
 The SDK remains proprietary under its published license; it is installed as a
-dependency and is not copied into this repository. Demo source and docs do not
-authorize accepting provider terms, creating credentials or using live payments.
+dependency and is not copied into this repository. Its installed `LICENSE`
+contains service-use, redistribution and competing-product restrictions. Public
+package download and the demo's MIT license do not establish permission for
+standalone synthetic use. That permission is unresolved for this community
+preview. Demo source and docs do not authorize accepting provider terms, creating
+credentials or using live payments.
