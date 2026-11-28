@@ -21,7 +21,7 @@ jobs:
         working-directory: acme-ops
       - run: npm run check && npm test && npm run bundle
         working-directory: acme-ops
-      - run: node --test verify/runtime-start.test.mjs
+      - run: node --test verify/runtime-start.test.mjs verify/relay-proof.test.mjs
         working-directory: acme-ops
       - uses: actions/setup-python@v5
         with:

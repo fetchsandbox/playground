@@ -20,6 +20,9 @@ for f in ['AGENTS.md','CLAUDE.md','.cursor/rules/fetchsandbox-verification.mdc',
  if not (ROOT/f).exists():raise SystemExit('Agent/contributor discovery file missing: '+f)
 root_mcp=json.loads((ROOT/'.mcp.json').read_text())
 assert root_mcp==json.loads((ROOT/'.cursor/mcp.json').read_text()), 'MCP client configuration drift'
-assert root_mcp['mcpServers']['fetchsandbox']['args']==['-y','fetchsandbox-mcp@0.7.30']
-assert 'fetchsandbox-mcp@0.7.30' in (ROOT/'acme-ops/verify/relay-proof.mjs').read_text()
+runner=(ROOT/'acme-ops/verify/relay-proof.mjs').read_text()
+versions=re.findall(r"export const MCP_VERSION = ['\"]([0-9]+\.[0-9]+\.[0-9]+)['\"]",runner)
+assert len(versions)==1, 'Runner must declare one exact MCP package version'
+assert root_mcp['mcpServers']['fetchsandbox']['args']==['-y',f'fetchsandbox-mcp@{versions[0]}'], 'MCP runner/client version drift'
+assert f'`{versions[0]}`' in (ROOT/'docs/VERIFICATION.md').read_text(), 'MCP documentation version drift'
 print(f'Checked {checked} local link targets across {len(files)} files and Acme catalog/discovery coverage. External URLs and fragment anchors are not validated.')
