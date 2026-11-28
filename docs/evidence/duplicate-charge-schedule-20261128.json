@@ -34,7 +34,6 @@
     "root_cause": "unconfirmed"
   },
   "recovery": {
-    "status": "proposed_not_activated",
     "slots_utc": [
       "2026-11-28T06:17:00Z",
       "2026-11-28T07:02:00Z"
@@ -52,7 +51,10 @@
     ],
     "late_original_events": "Remain counted. An obsolete cron is refused for that event. A later same-head candidate with a confirmed unstarted hosted job may coexist with first admission, consuming budget; mixed heads, wrong order, rerun, failed/unknown predecessor or more than two candidates holds. No exclusion to regain budget.",
     "followup_limit": "One reviewed recovery only. If absent or ambiguous, stop for platform investigation rather than resetting the epoch again.",
-    "timing_review": "Target activation by04:17UTC after original04:00 expiry, leaving at least two hours before first slot; later merge requires another timing review. Slots are45minutes apart. No trigger-delay cause or SLA inferred."
+    "timing_review": "Target activation by04:17UTC after original04:00 expiry, leaving at least two hours before first slot; later merge requires another timing review. Slots are45minutes apart. No trigger-delay cause or SLA inferred.",
+    "status_at_candidate_review": "proposed_not_activated",
+    "candidate_review_observed_at": "2026-11-28T03:38:24.104741+00:00",
+    "status_scope": "Dated pre-merge candidate review. This field is not a live publication or execution status; later GitHub merge/history and separate application receipts establish those observations."
   },
   "application_baseline": "duplicate-charge-ci-20261127.json",
   "scheduled_application_runs": [],
