@@ -2,8 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs, {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {syncBuiltinESMExports} from 'node:module';
+import * as nodeModule from 'node:module';
 import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
@@ -253,23 +255,25 @@ async function availablePort() {
   const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
 }
-function processBundle(dir,{exitImmediately=false}={}) {
+function processBundle(dir,{exitImmediately=false,providers=[]}={}) {
   const path=join(dir,'fixture-bundle.mjs');
   writeFileSync(path,exitImmediately?'process.exit(7);':`
     import {createServer} from 'node:http';
     const port=Number(process.env.PORT);
     createServer((req,res)=>{res.writeHead(200,{'content-type':'application/json'});res.end('{"fixture":true}');}).listen(port,'127.0.0.1',()=>{
-      console.log(JSON.stringify({msg:'listening',port,workflow:process.env.WORKFLOW,store:'FileStore',verifier:false,providers:[]}));
+      console.log(JSON.stringify({msg:'listening',port,workflow:process.env.WORKFLOW,store:'FileStore',verifier:false,providers:${JSON.stringify(providers)}.filter(name=>process.env[name.toUpperCase()+'_BASE_URL'])}));
     });
   `);
   return path;
 }
-async function controlledProof(t,{bundle,port,out,extra={},interruptAfterPing=false}) {
-  const originalFetch=globalThis.fetch,oldNow=process.env.PROOF_NOW,calls=[];
+async function controlledProof(t,{bundle,port,out,extra={},interruptAfterPing=false,absentTunnelStatusURL,ownedSandbox}) {
+  const originalFetch=globalThis.fetch,oldNow=process.env.PROOF_NOW,calls=[],requests=[];
   let interruptTimer;
   globalThis.fetch=async(input,opts)=>{
-    const url=new URL(String(input));calls.push(url.href);
+    const url=new URL(String(input));calls.push(url.href);requests.push({url:url.href,method:opts?.method??'GET'});
     if(url.href==='https://fetchsandbox.com/api/build')return new Response(JSON.stringify({commit:'synthetic-build-only',env:'fixture'}),{status:200});
+    if(absentTunnelStatusURL&&url.href===absentTunnelStatusURL&&(!opts?.method||opts.method==='GET'))return new Response('{}',{status:404});
+    if(ownedSandbox&&url.href===`https://fetchsandbox.com/api/sandboxes/${ownedSandbox.id}`&&(!opts?.method||opts.method==='GET'))return new Response(JSON.stringify(ownedSandbox),{status:200});
     if(url.origin===`http://127.0.0.1:${port}`&&url.pathname==='/ping') {
       const response=await originalFetch(input,opts);
       if(interruptAfterPing)interruptTimer=setTimeout(()=>process.emit('SIGTERM'),50);
@@ -296,7 +300,38 @@ async function controlledProof(t,{bundle,port,out,extra={},interruptAfterPing=fa
   assert.equal(outcome.outcome,'setup_or_execution_uncertain');assert.equal(existsSync(join(out,'receipt.json')),false);
   assert.equal(existsSync(join(tmpdir(),`acme-proof-port-${port}.lock`)),false);
   assert.equal(JSON.stringify(outcome).includes('synthetic-control-key-not-an-account'),false);
-  return {outcome,calls};
+  return {outcome,calls,requests};
+}
+
+// This exact-import hook supplies transport metadata only. Empty checks and no
+// seed are deliberate: these controls never execute or judge a business case.
+function protocolContractHook() {
+  const runnerURL=new URL('./relay-proof.mjs',import.meta.url).href;
+  const contractURL=new URL('./contracts/duplicate-charge-remediation.mjs',import.meta.url);
+  const protocol={providers:['stripe'],context:{goal:'Local producer protocol control only'},checks:[],coverage:{}};
+  const fixtureURL=`data:text/javascript,${encodeURIComponent('export default '+JSON.stringify(protocol))}`;
+  let intercepted=0;
+  const hook=nodeModule.registerHooks({resolve(specifier,context,nextResolve){
+    if(context.parentURL===runnerURL){
+      const requested=new URL(specifier,context.parentURL);
+      if(requested.protocol===contractURL.protocol&&requested.pathname===contractURL.pathname&&/^\?attempt=[a-f0-9-]{36}$/.test(requested.search)&&!requested.hash){
+        intercepted++;return {url:fixtureURL,shortCircuit:true};
+      }
+    }
+    return nextResolve(specifier,context);
+  }});
+  return {deregister:()=>hook.deregister(),intercepted:()=>intercepted};
+}
+function retainControl(control,outcome) {
+  const dir=process.env.ACME_CONTROL_EVIDENCE_DIR;if(!dir)return;
+  assert.ok(['missing-auth','global-deadline','lost-plan','lost-configure','wrong-cleanup-run'].includes(control));
+  mkdirSync(dir,{recursive:true,mode:0o700});
+  const digest=url=>createHash('sha256').update(readFileSync(url)).digest('hex');
+  const evidence={schema_version:1,scope:'local_producer_control',control,synthetic_inputs:true,business_execution:false,assertions_held:true,
+    recorded_at:new Date().toISOString(),runtime:{node:process.version,platform:process.platform,arch:process.arch},
+    source_sha256:{runner:digest(new URL('./relay-proof.mjs',import.meta.url)),tests:digest(new URL(import.meta.url))},
+    outcome:sanitize(outcome,['synthetic-control-key-not-an-account','synthetic-twin-only'])};
+  writeFileSync(join(dir,`local-control-${control}.json`),JSON.stringify(evidence,null,2)+'\n',{mode:0o600,flag:'wx'});
 }
 test('runProof missing bundle writes failure outcome and releases its locks',async t=>{
   const dir=temporary(t),port=await availablePort(),out=join(dir,'attempt');
@@ -304,6 +339,13 @@ test('runProof missing bundle writes failure outcome and releases its locks',asy
   assert.equal(outcome.failure.code,'bundle_missing');assert.deepEqual(calls,[]);
   assert.equal(outcome.cleanup.local_and_relay_ok,true);
   assert.equal(existsSync(join(tmpdir(),'acme-proof-workflow-duplicate-charge-remediation.lock')),false);
+});
+test('runProof missing authentication records unavailable setup before any network request',async t=>{
+  const dir=temporary(t),port=await availablePort();
+  const {outcome,calls}=await controlledProof(t,{bundle:processBundle(dir),port,out:join(dir,'attempt'),extra:{FETCHSANDBOX_API_KEY:''}});
+  assert.equal(outcome.failure.code,'authentication_missing');assert.deepEqual(calls,[]);
+  assert.equal(outcome.cleanup.all_owned_resources_ok,true);assert.equal(outcome.application_verdict,null);
+  retainControl('missing-auth',outcome);
 });
 test('runProof refuses occupied port and does not stop the foreign listener',async t=>{
   const dir=temporary(t),server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -336,6 +378,18 @@ test('runProof interruption cancels pending MCP initialization and records clean
   assert.equal(outcome.failure.code,'proof_interrupted_or_deadline');
   assert.equal(outcome.cleanup.application_stopped,true,JSON.stringify(outcome.cleanup));assert.equal(outcome.cleanup.mcp_stopped,true,JSON.stringify(outcome.cleanup));
 });
+test('runProof actual global deadline cancels silent MCP initialization and records cleanup',{timeout:45000},async t=>{
+  const dir=temporary(t),port=await availablePort(),out=join(dir,'attempt'),fixture=join(dir,'deadline-mcp.mjs');
+  writeFileSync(fixture,"process.stdin.resume();process.stdin.on('data',()=>{});");
+  const began=performance.now();
+  const {outcome,calls}=await controlledProof(t,{bundle:processBundle(dir),port,out,extra:{FETCHSANDBOX_MCP_BIN:fixture}});
+  const elapsed=performance.now()-began;
+  assert.ok(elapsed>=29000&&elapsed<40000,`Actual 30-second deadline must fire without waiting for the 60-second MCP response timeout; observed ${elapsed}ms`);
+  assert.equal(outcome.failure.code,'proof_interrupted_or_deadline');assert.equal(outcome.application_verdict,null);
+  assert.equal(outcome.cleanup.application_stopped,true);assert.equal(outcome.cleanup.mcp_stopped,true);assert.equal(outcome.cleanup.all_owned_resources_ok,true);
+  assert.deepEqual(calls,['https://fetchsandbox.com/api/build',`http://127.0.0.1:${port}/ping`]);
+  retainControl('global-deadline',outcome);
+});
 test('runProof retains unknown tunnel cleanup after an open response is lost',async t=>{
   const dir=temporary(t),port=await availablePort(),out=join(dir,'attempt'),fixture=join(dir,'lost-open-mcp.mjs'),countFile=join(dir,'open-count.txt');
   writeFileSync(fixture,`
@@ -355,6 +409,94 @@ test('runProof retains unknown tunnel cleanup after an open response is lost',as
   assert.equal(readFileSync(countFile,'utf8'),'open\n');assert.equal(outcome.cleanup.tunnel_absent,false);
   assert.equal(outcome.cleanup.local_and_relay_ok,false);assert.equal(outcome.cleanup.application_stopped,true);
   assert.deepEqual(calls,['https://fetchsandbox.com/api/build',`http://127.0.0.1:${port}/ping`]);
+});
+test('runProof submits plan once and retains unknown provider cleanup after its response is lost',async t=>{
+  const dir=temporary(t),port=await availablePort(),out=join(dir,'attempt'),fixture=join(dir,'lost-plan-mcp.mjs'),callsFile=join(dir,'tool-calls.jsonl');
+  const tunnelId='a'.repeat(48),statusURL=`https://fetchsandbox.com/api/mcp/tunnels/${tunnelId}/status`;
+  writeFileSync(fixture,`
+    import {createInterface} from 'node:readline';import {appendFileSync} from 'node:fs';
+    const tools=['manage_tunnel','validate_integration','plan_rehearsal','install_test_credentials','get_job','run_rehearsal','get_rehearsal','stop_rehearsal'];
+    const send=(id,result)=>console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+    const tool=(id,value)=>send(id,{content:[{type:'text',text:JSON.stringify(value)}]});
+    createInterface({input:process.stdin}).on('line',line=>{
+      const r=JSON.parse(line);if(r.id===undefined)return;
+      if(r.method==='initialize')send(r.id,{serverInfo:{name:'local-protocol-fixture',version:'0.7.34'}});
+      else if(r.method==='tools/list')send(r.id,{tools:tools.map(name=>({name}))});
+      else if(r.method==='tools/call'){
+        appendFileSync(${JSON.stringify(callsFile)},JSON.stringify({name:r.params.name,action:r.params.arguments.action})+'\\n');
+        if(r.params.name==='manage_tunnel'&&r.params.arguments.action==='open')tool(r.id,{tunnel_id:${JSON.stringify(tunnelId)},app_base_url:'https://fetchsandbox.com/relay/local-protocol-fixture'});
+        else if(r.params.name==='plan_rehearsal')process.exit(9);
+        else process.exit(10);
+      }
+    });
+  `);
+  const {outcome,calls}=await controlledProof(t,{bundle:processBundle(dir),port,out,extra:{FETCHSANDBOX_MCP_BIN:fixture},absentTunnelStatusURL:statusURL});
+  const requests=readFileSync(callsFile,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+  assert.deepEqual(requests,[{name:'manage_tunnel',action:'open'},{name:'plan_rehearsal'}]);
+  assert.match(outcome.failure.code,/mcp_exited|mcp_write_failed/);
+  assert.equal(outcome.cleanup.tunnel_absent,true);assert.equal(outcome.cleanup.application_stopped,true);assert.equal(outcome.cleanup.mcp_stopped,true);
+  assert.equal(outcome.cleanup.provider_resources_absent,false);assert.equal(outcome.cleanup.all_owned_resources_ok,false);
+  assert.equal(existsSync(join(out,'execute.json')),false);assert.equal(existsSync(join(out,'receipt.json')),false);
+  assert.deepEqual(calls,['https://fetchsandbox.com/api/build',`http://127.0.0.1:${port}/ping`,statusURL]);
+  retainControl('lost-plan',outcome);
+});
+for(const mode of ['lost-configure','wrong-cleanup-run'])test(`runProof protocol control refuses cleanup certainty: ${mode}`,{skip:typeof nodeModule.registerHooks!=='function'},async t=>{
+  const dir=temporary(t),port=await availablePort(),out=join(dir,'attempt'),fixture=join(dir,`${mode}-mcp.mjs`),callsFile=join(dir,'tool-calls.jsonl');
+  const sessionId='vs_protocol_fixture',runId='vr_'+'b'.repeat(32),tunnelId='c'.repeat(48);
+  const ownedSandbox={id:'protocol-control-stripe',slug:'stripe',base_url:'https://fetchsandbox.com/sandbox/protocol-control-stripe'};
+  const statusURL=`https://fetchsandbox.com/api/mcp/tunnels/${tunnelId}/status`;
+  writeFileSync(fixture,`
+    import {createInterface} from 'node:readline';import {appendFileSync} from 'node:fs';
+    const tools=['manage_tunnel','validate_integration','plan_rehearsal','install_test_credentials','get_job','run_rehearsal','get_rehearsal','stop_rehearsal'];
+    const sessionId=${JSON.stringify(sessionId)},runId=${JSON.stringify(runId)},mode=${JSON.stringify(mode)};
+    const send=(id,result)=>console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+    const tool=(id,value)=>send(id,{content:[{type:'text',text:JSON.stringify(value)}]});
+    let reads=0;
+    createInterface({input:process.stdin}).on('line',line=>{
+      const r=JSON.parse(line);if(r.id===undefined)return;
+      if(r.method==='initialize')send(r.id,{serverInfo:{name:'local-protocol-fixture',version:'0.7.34'}});
+      else if(r.method==='tools/list')send(r.id,{tools:tools.map(name=>({name}))});
+      else if(r.method==='tools/call'){
+        const name=r.params.name,args=r.params.arguments;
+        appendFileSync(${JSON.stringify(callsFile)},JSON.stringify({name,args})+'\\n');
+        if(name==='manage_tunnel'&&args.action==='open')tool(r.id,{tunnel_id:${JSON.stringify(tunnelId)},app_base_url:'https://fetchsandbox.com/relay/local-protocol-fixture'});
+        else if(name==='manage_tunnel'&&args.action==='close')tool(r.id,{closed:true});
+        else if(name==='plan_rehearsal')tool(r.id,{session_id:sessionId});
+        else if(name==='validate_integration'&&!args.application_config)tool(r.id,{session_id:sessionId,legs:{stripe:{sandbox_id:${JSON.stringify(ownedSandbox.id)},base_url:${JSON.stringify(ownedSandbox.base_url)},api_key:'synthetic-twin-only'}}});
+        else if(name==='validate_integration'&&args.application_config){
+          if(mode==='lost-configure')process.exit(9);
+          else tool(r.id,{session_id:sessionId,run_id:runId,required_secret_names:[]});
+        }
+        else if(name==='stop_rehearsal')tool(r.id,{session_id:sessionId,run_id:runId,status:'stopping'});
+        else if(name==='get_rehearsal'&&reads++===0)tool(r.id,{session_id:sessionId,run_id:'vr_'+'d'.repeat(32),status:'completed',verdict:'inconclusive',checks:[]});
+        else console.log(JSON.stringify({jsonrpc:'2.0',id:r.id,error:{code:-32000,message:'Controlled end of cleanup observation'}}));
+      }
+    });
+  `);
+  const hook=protocolContractHook();let observed;
+  try{observed=await controlledProof(t,{bundle:processBundle(dir,{providers:['stripe']}),port,out,extra:{FETCHSANDBOX_MCP_BIN:fixture},absentTunnelStatusURL:statusURL,ownedSandbox});}
+  finally{hook.deregister();}
+  assert.equal(hook.intercepted(),1,'Only the exact selected contract import should be intercepted');
+  const {outcome,requests}=observed,calls=readFileSync(callsFile,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+  t.diagnostic(JSON.stringify({producer_control:mode,exit_code:outcome.exit_code,failure:outcome.failure,cleanup:outcome.cleanup,requests:calls.map(c=>c.name),http_requests:requests}));
+  assert.equal(calls.filter(c=>c.name==='plan_rehearsal').length,1);
+  assert.equal(calls.filter(c=>c.name==='validate_integration'&&c.args.application_config).length,1);
+  assert.equal(calls.filter(c=>c.name==='run_rehearsal').length,0);
+  assert.equal(requests.some(r=>r.method==='DELETE'),false,'Unconfirmed terminal identity must not authorize provider deletion');
+  assert.deepEqual(requests.filter(r=>r.url.includes('/api/sandboxes/')),[{url:`https://fetchsandbox.com/api/sandboxes/${ownedSandbox.id}`,method:'GET'}]);
+  assert.equal(outcome.cleanup.attempt_terminal,false);assert.equal(outcome.cleanup.provider_resources_absent,false);
+  assert.deepEqual(outcome.cleanup.provider_resources,[]);assert.equal(outcome.cleanup.local_and_relay_ok,false);assert.equal(outcome.cleanup.all_owned_resources_ok,false);
+  assert.equal(outcome.cleanup.tunnel_absent,true);assert.equal(outcome.cleanup.application_stopped,true);assert.equal(outcome.cleanup.mcp_stopped,true);
+  assert.equal(existsSync(join(out,'stopped.json')),false);assert.equal(existsSync(join(out,'execute.json')),false);
+  if(mode==='lost-configure'){
+    assert.match(outcome.failure.code,/mcp_exited|mcp_write_failed/);
+    assert.equal(calls.some(c=>['stop_rehearsal','get_rehearsal'].includes(c.name)),false);
+  }else{
+    assert.equal(outcome.failure.code,'configured_secret_inventory_mismatch');
+    assert.equal(calls.filter(c=>c.name==='stop_rehearsal').length,1);assert.equal(calls.filter(c=>c.name==='get_rehearsal').length,2);
+    for(const c of calls.filter(c=>['stop_rehearsal','get_rehearsal'].includes(c.name)))assert.deepEqual(c.args,{session_id:sessionId,run_id:runId});
+  }
+  retainControl(mode,outcome);
 });
 test('runProof cannot remove a different attempt workflow lock',async t=>{
   const dir=temporary(t),port=await availablePort(),lock=join(tmpdir(),'acme-proof-workflow-duplicate-charge-remediation.lock');

@@ -191,6 +191,8 @@ traces. Review the small receipt/manifest/readback/cleanup/outcome files before
 sharing. Promote a current result through the existing catalog audit process;
 a checked-in historical receipt is not a new execution.
 
+See the [dated repeat-run evidence](../docs/evidence/duplicate-charge-repeat-run-20261127.json) for the exact tested revisions and separate receipts.
+
 Each contract covers the happy path and approve, reject and stranger-approval
 paths. It also covers duplicate and 4× concurrent triggers, input
 validation, and provider faults armed on the twins (auth failures, rate

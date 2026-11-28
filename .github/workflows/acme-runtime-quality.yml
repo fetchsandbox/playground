@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     paths: ['acme-ops/**', '.github/workflows/acme-runtime-quality.yml']
+  workflow_dispatch:
+
 jobs:
   runtime-quality:
     runs-on: ubuntu-latest
@@ -28,3 +30,84 @@ jobs:
           python-version: '3.12'
       - run: pip install boto3
       - run: python -m unittest discover -s acme-ops/infra/cancellation_delivery
+
+  hosted-duplicate-charge:
+    # No hosted credentials on pull requests, including same-repository PRs.
+    # The exact qualification branch is temporary; remove it after promotion.
+    if: >-
+      github.repository == 'fetchsandbox/playground' &&
+      github.event_name == 'workflow_dispatch' &&
+      (github.ref == 'refs/heads/main' ||
+       github.ref == 'refs/heads/codex/recurring-acme-verification-20261127')
+    needs: runtime-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: acme-hosted-verification
+    permissions:
+      contents: read
+    concurrency:
+      group: acme-hosted-duplicate-charge
+      cancel-in-progress: false
+    env:
+      PROOF_PORT: '18080'
+      PROOF_TIMEOUT_SECONDS: '1500'
+    steps:
+      - name: Select this job attempt directory
+        run: |
+          echo "PROOF_OUT_DIR=${RUNNER_TEMP}/acme-proof-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
+          echo "ACME_JOB_STARTED_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: npm
+          cache-dependency-path: acme-ops/package-lock.json
+      - run: npm ci
+        working-directory: acme-ops
+      - run: npm run bundle
+        working-directory: acme-ops
+      - name: Qualify lifecycle controls on the hosted worker runtime
+        run: node --test verify/runtime-start.test.mjs verify/relay-proof.test.mjs
+        working-directory: acme-ops
+        env:
+          ACME_CONTROL_EVIDENCE_DIR: ${{ runner.temp }}/acme-controls-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Retain explicit local failure-control outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifecycle-controls-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/acme-controls-${{ github.run_id }}-${{ github.run_attempt }}/local-control-missing-auth.json
+            ${{ runner.temp }}/acme-controls-${{ github.run_id }}-${{ github.run_attempt }}/local-control-global-deadline.json
+            ${{ runner.temp }}/acme-controls-${{ github.run_id }}-${{ github.run_attempt }}/local-control-lost-plan.json
+            ${{ runner.temp }}/acme-controls-${{ github.run_id }}-${{ github.run_attempt }}/local-control-lost-configure.json
+            ${{ runner.temp }}/acme-controls-${{ github.run_id }}-${{ github.run_attempt }}/local-control-wrong-cleanup-run.json
+      - name: Execute the existing duplicate-charge contract once
+        run: |
+          if (( $(date +%s) - ACME_JOB_STARTED_EPOCH > 240 )); then
+            echo 'Setup exceeded the four-minute admission budget; no hosted attempt submitted.'
+            exit 2
+          fi
+          npm run proof -- duplicate-charge-remediation
+        working-directory: acme-ops
+        env:
+          FETCHSANDBOX_API_KEY: ${{ secrets.FETCHSANDBOX_API_KEY }}
+      - name: Retain this attempt's reviewed artifact types
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duplicate-charge-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ env.PROOF_OUT_DIR }}/manifest.json
+            ${{ env.PROOF_OUT_DIR }}/receipt.json
+            ${{ env.PROOF_OUT_DIR }}/receipt-readback.json
+            ${{ env.PROOF_OUT_DIR }}/owned-receipt-binding.json
+            ${{ env.PROOF_OUT_DIR }}/cleanup.json
+            ${{ env.PROOF_OUT_DIR }}/outcome.json
+            ${{ env.PROOF_OUT_DIR }}/failure.json

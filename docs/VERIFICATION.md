@@ -56,6 +56,59 @@ For another package, follow its documented runner. If it has none, inspect the
 app and returned MCP schemas and build a scoped contract/adapter; do not silently
 reuse the Acme contract for a different API. Record the missing runner explicitly.
 
+The [dated duplicate-charge repeat-run record](evidence/duplicate-charge-repeat-run-20261127.json) identifies the tested source, separate receipts, cleanup observations and remaining limits. It does not certify a later checkout or an operational CI schedule.
+
+### Maintainer CI qualification
+
+The existing **Acme runtime quality** workflow has a manual hosted job for
+`duplicate-charge-remediation`. Local checks run first. Hosted execution is
+restricted to this repository and the explicitly allowed main/qualification
+branch, using the `acme-hosted-verification` GitHub Environment. Pull requests
+receive no hosted account credential. There is no recurring schedule yet.
+
+The hosted job uses Node 22.23.4 and the runner's pinned published MCP package.
+It creates one fresh attempt directory per GitHub run/attempt, serializes hosted
+jobs without cancelling a running attempt, and permits one execution submission.
+The runner deadline is 25 minutes with bounded cleanup; the whole hosted job has
+a 35-minute limit. These are ceilings, not measured execution durations or a
+price promise. Hosted submission is refused if preparation exceeds four minutes,
+leaving time for the runner deadline, bounded cleanup and artifact upload. Worker
+loss or GitHub cancellation can still interrupt cleanup; that attempt remains
+unconfirmed and needs its owner's resource readback. An uncertain result must be inspected through the same saved
+session/run, never blindly resubmitted.
+
+Maintainers configure `FETCHSANDBOX_API_KEY` only in that Environment, using a
+dedicated internal test account and the normal account/key lifecycle. The CI
+operator retains the account recovery details privately, tests normal sign-in
+before rotation, replaces the Environment secret, verifies a new attempt, and
+revokes the old key through its existing account owner. The key is retained
+between CI attempts; disposable provider credentials and environments are
+separately cleaned after each attempt. Internal use is excluded from adoption
+metrics. Local checks need no account; hosted execution needs an account and
+managed-relay access. Public signup and an ordinary user's first hosted run
+remain separate onboarding checks.
+
+Only the seven named result/identity/cleanup JSON files listed in the workflow
+are eligible for its 14-day artifact retention. Raw provider payloads, app state,
+logs, credential handoffs, home directories and package caches are excluded.
+Five explicitly named local failure-control outcomes are retained separately;
+they test setup and lifecycle handling without executing a business workflow.
+These artifacts distinguish a real 30-second runner deadline from a simulated
+transport failure. They do not prove GitHub job-cancellation recovery.
+Treat artifact retrieval as evidence collection: inspect the exact source,
+terminal receipt, all required check outcomes and cleanup before accepting it.
+Exit 2, missing artifacts, cancelled jobs, unknown cleanup or unresolved
+submission state are not passes. GitHub's job status alone is not the business
+verdict. Stop further hosted dispatches while investigating those outcomes;
+disable the workflow and revoke the dedicated key if credential exposure is
+suspected. Preserve the affected attempt and resolve only its owned resources.
+
+Promotion requires two fresh runs on the selected source, intended-worker
+failure controls and independent receipt/cleanup readback. Remove the temporary
+qualification branch from both the workflow and Environment policy when main
+is promoted. Select cadence and budget from measured complete runs, and observe
+two actual scheduled ticks before describing recurring execution as operational.
+
 ## Scenarios and evidence
 
 | Risk | Evidence to require when relevant |

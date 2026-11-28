@@ -20,7 +20,7 @@ export const MCP_VERSION = '0.7.34';
 const BASE = 'https://fetchsandbox.com';
 const PROVIDERS = {stripe:'STRIPE',hubspot:'HUBSPOT',gmail:'GMAIL','google-calendar':'GOOGLE_CALENDAR',slack:'SLACK',zendesk:'ZENDESK',asana:'ASANA',workos:'WORKOS',github:'GITHUB',twilio:'TWILIO',pagerduty:'PAGERDUTY',notion:'NOTION',box:'BOX',square:'SQUARE',openai:'OPENAI','shopify-admin':'SHOPIFY',plaid:'PLAID',datadog:'DATADOG'};
 const TRANSPORT = new Set(['PATH','TMPDIR','TMP','TEMP','LANG','LC_ALL','TZ','HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NO_PROXY','http_proxy','https_proxy','all_proxy','no_proxy','NODE_EXTRA_CA_CERTS','SSL_CERT_FILE','SSL_CERT_DIR','SYSTEMROOT']);
-const terminalFor = (r,sessionId,runId) => terminal(r) && r.session_id===sessionId && r.run_id===runId;
+const terminalFor = (r,sessionId,runId) => Boolean(terminal(r) && r.session_id===sessionId && r.run_id===runId);
 const terminal = r => r && (r.status === undefined || ['completed','done','verified','failed','failing','inconclusive','cancelled'].includes(r.status)) && ['verified','failing','inconclusive'].includes(r.verdict) && Array.isArray(r.checks);
 const ordered = value => Array.isArray(value) ? value.map(ordered) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k=>[k,ordered(value[k])])) : value;
 const hash = value => createHash('sha256').update(typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value)).digest('hex');
