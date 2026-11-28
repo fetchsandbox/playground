@@ -32,10 +32,36 @@ function fixture(){
 }
 async function decide(f){return admission(f);}
 function second(){const f=fixture();f.history=[{...f.current,status:'completed',conclusion:'success'}, {...f.current,id:202,created_at:'2026-11-28T02:32:03Z'}];f.current=f.history[1];f.context={...f.context,run_id:'202',schedule:f.policy.slots[1].cron};f.now='2026-11-28T02:33:00Z';return f;}
+function dailyFixture(day=0){
+  const f=fixture(),dailyHead='e'.repeat(40),began=Date.parse('2026-11-28T17:17:00Z');
+  f.policy.mode='daily';f.policy.baseline_kind='scheduled_qualification';f.policy.baseline_epoch_id=f.baseline.epoch_id;
+  f.policy.daily_admission_window_seconds=3600;f.policy.allowed_manual_refs=['refs/heads/main'];
+  f.policy.slots=Array.from({length:14},(_,i)=>{const d=new Date(began+i*86400000);return {at:d.toISOString(),cron:`17 17 ${d.getUTCDate()} ${d.getUTCMonth()+1} *`};});
+  f.policy.epoch={id:'fixture-daily-epoch',starts_at:'2026-11-28T04:00:00Z',expires_at:new Date(began+13*86400000+5400000).toISOString()};
+  f.baseline.baseline_kind='scheduled_qualification';f.baseline.execution_head_sha=headSha;
+  for(const [i,b] of f.baseline.runs.entries()){
+    Object.assign(b,{event:'schedule',head_branch:'main',head_sha:headSha});
+    Object.assign(f.runs[b.run_id],{event:'schedule',head_sha:headSha,created_at:`2026-11-28T02:${i===0?'27':'42'}:02Z`});
+  }
+  const successJobs=f.successJobs;
+  f.successJobs=r=>{const rows=successJobs(r);rows[0].steps.push({name:'Bind the completed attempt to the reviewed baseline',status:'completed',conclusion:'success'});return rows;};
+  f.history=Array.from({length:day+1},(_,i)=>({...f.current,id:301+i,head_sha:dailyHead,created_at:new Date(began+i*86400000+2000).toISOString(),status:i===day?'in_progress':'completed',conclusion:i===day?null:'success'}));
+  f.current=f.history.at(-1);Object.assign(f.context,{run_id:String(f.current.id),sha:dailyHead,schedule:f.policy.slots[day].cron});f.now=new Date(began+day*86400000+60000).toISOString();
+  f.history.push(structuredClone(f.runs[101]),structuredClone(f.runs[102]));
+  return f;
+}
 
 test('first exact scheduled slot admits with two reviewed CI baselines and complete history',async()=>{const f=fixture(),r=await decide(f);assert.equal(r.allowed,true);assert.equal(r.slot,1);assert.deepEqual(r.candidate_ids,['201']);assert.equal(f.sourceChecks,2);assert.ok(f.calls.some(p=>p.includes('page=2')));assert.equal(r.hosted_execution_submitted,false);});
 test('second genuine slot admits only after first hosted execution and artifact succeeded',async()=>{const f=second(),r=await decide(f);assert.equal(r.allowed,true);assert.equal(r.slot,2);assert.deepEqual(r.prior_eligible_run_ids,['201']);});
 test('reviewed historical qualification branch remains a baseline after current dispatch becomes main only',async()=>{const f=fixture();f.policy.allowed_manual_refs=['refs/heads/main'];f.runs[101].head_branch=f.runs[102].head_branch='codex/recurring-acme-verification-20261127';assert.equal((await decide(f)).allowed,true);});
+test('qualification baseline inside the history window retains predecessor validation',async()=>{
+  const f=fixture();f.runs[101].created_at='2026-11-28T02:01:00Z';f.history.unshift({...f.runs[101]});const r=await decide(f);
+  assert.equal(r.allowed,true);assert.deepEqual(r.prior_eligible_run_ids,['101']);assert.equal(r.prior_observations[0].classification,'hosted_steps_successful');
+});
+for(const [name,changed] of Object.entries({rerun:{run_attempt:2,status:'in_progress',conclusion:null},nonterminal:{status:'in_progress',conclusion:null},failed:{conclusion:'failure'}}))test(`qualification baseline lookup cannot hide later ${name} in complete epoch history`,async()=>{
+  const f=fixture();f.runs[101].created_at='2026-11-28T02:01:00Z';f.history.unshift({...f.runs[101],...changed});const r=await decide(f);
+  assert.equal(r.allowed,false);assert.equal(r.reason,'prior_run_not_successful');assert.deepEqual(r.prior_eligible_run_ids,['101']);
+});
 test('manual qualification dispatch remains explicit and does not use scheduled execution quota',async()=>{const f=fixture();f.policy.mode='off';f.context.event=f.current.event='workflow_dispatch';f.context.ref='refs/heads/codex/recurring-acme-verification-20261127';f.current.head_branch='codex/recurring-acme-verification-20261127';const r=await decide(f);assert.equal(r.allowed,true);assert.equal(r.outcome,'manual_admitted');assert.equal(f.calls.length,2);});
 const controls={
  'non-main scheduled ref':f=>{f.context.ref='refs/heads/other';f.current.head_branch='other';},
@@ -138,4 +164,101 @@ test('CLI GitHub API failure persists held outcome without token or transport di
   const r=spawnSync(process.execPath,['--import',instrument,fileURLToPath(new URL('./ci-admission.mjs',import.meta.url))],{env:{PATH:dirname(process.execPath),ACME_ADMISSION_POLICY_FILE:policyFile,ACME_ADMISSION_OUT:out,GITHUB_OUTPUT:outputs,GITHUB_EVENT_PATH:eventFile,GITHUB_EVENT_NAME:f.context.event,GITHUB_REPOSITORY:f.context.repository,GITHUB_RUN_ID:f.context.run_id,GITHUB_RUN_ATTEMPT:f.context.run_attempt,GITHUB_SHA:f.context.sha,GITHUB_REF:f.context.ref,GITHUB_TOKEN:'synthetic-private-token'},encoding:'utf8'});
   assert.equal(r.status,2);const record=JSON.parse(readFileSync(out,'utf8'));assert.equal(record.allowed,false);assert.equal(record.reason,'github_or_setup_unavailable');assert.equal(readFileSync(outputs,'utf8'),'allowed=false\nadmission_outcome=held\n');
   const retained=readFileSync(out,'utf8')+r.stdout+r.stderr;assert.equal(retained.includes('synthetic-private-token'),false);assert.equal(retained.includes('private controlled transport failure'),false);
+});
+
+for(const day of [0,6,13])test(`daily slot ${day+1} admits with complete earlier history and genuine scheduled baselines`,async()=>{
+  const f=dailyFixture(day),r=await decide(f);assert.equal(r.allowed,true);assert.equal(r.outcome,'daily_admitted');assert.equal(r.slot,day+1);assert.equal(r.utc_day,f.policy.slots[day].at.slice(0,10));assert.equal(r.remaining_automatic_candidates,13-day);assert.deepEqual(r.missing_prior_slots,[]);assert.equal(r.hosted_execution_submitted,false);
+  assert.notEqual(f.baseline.execution_head_sha,f.policy.reviewed_source_commit);assert.notEqual(f.context.sha,f.baseline.execution_head_sha);assert.equal(f.sourceChecks,2);
+});
+const dailyControls={
+ '13 slots':f=>f.policy.slots.pop(),
+ '15 slots':f=>f.policy.slots.push({cron:'17 17 12 12 *',at:'2026-12-12T17:17:00Z'}),
+ 'nonconsecutive date':f=>{f.policy.slots[1]={cron:'17 17 30 11 *',at:'2026-11-30T17:17:00Z'};},
+ 'wrong UTC time':f=>{f.policy.slots[0]={cron:'18 17 28 11 *',at:'2026-11-28T17:18:00Z'};},
+ 'unbounded daily cron':f=>f.policy.slots[0].cron='17 17 * * *',
+ 'longer admission window':f=>f.policy.daily_admission_window_seconds=3601,
+ 'missing admission window':f=>delete f.policy.daily_admission_window_seconds,
+ 'extended expiry':f=>f.policy.epoch.expires_at='2027-01-01T00:00:00Z',
+ 'missing baseline kind':f=>delete f.policy.baseline_kind,
+ 'manual baseline substitution':f=>f.baseline.baseline_kind='manual_ci',
+ 'baseline epoch rewritten to daily epoch':f=>f.baseline.epoch_id=f.policy.epoch.id,
+ 'manual event recorded as qualification':f=>f.baseline.runs[0].event='workflow_dispatch',
+ 'manual API event despite scheduled record':f=>f.runs[101].event='workflow_dispatch',
+ 'baseline on non-main branch':f=>f.runs[101].head_branch='other',
+ 'baseline with different scheduled heads':f=>f.baseline.runs[1].head_sha='f'.repeat(40),
+ 'baseline API head differs from record':f=>f.runs[101].head_sha='f'.repeat(40),
+ 'baseline after daily epoch began':f=>f.runs[101].created_at='2026-11-28T05:00:00Z',
+ 'baseline missing manifest binding':f=>{f.jobs[101]=f.successJobs(f.runs[101]);f.jobs[101][0].steps.pop();},
+ 'rerun current daily candidate':f=>{f.context.run_attempt='2';f.current.run_attempt=2;},
+ 'second candidate on same UTC day':f=>f.history.push({...f.current,id:302}),
+ 'before daily window':f=>f.now='2026-11-28T17:16:59Z',
+ 'at one-hour window end':f=>f.now='2026-11-28T18:17:00Z',
+ 'next-day late first event':f=>{f.now='2026-11-29T17:18:00Z';f.current.created_at='2026-11-29T17:17:02Z';},
+ 'candidate created before its slot':f=>f.current.created_at='2026-11-28T17:16:59Z',
+ 'candidate timestamp in future':f=>f.current.created_at='2026-11-28T17:19:00Z',
+ 'current run absent from history':f=>f.history=[],
+ 'current history head differs from API':f=>f.history=[{...f.current,head_sha:'f'.repeat(40)}],
+ 'fifteen automatic candidate IDs':f=>{for(let n=1;n<15;n++)f.history.push({...f.current,id:301+n});},
+ 'API history unavailable':f=>f.api=async()=>{throw Error('private unavailable metadata');},
+ 'protected runtime source changed':f=>f.sourceCheck=async()=>{throw Error('protected_source_changed');},
+};
+for(const [name,mutate] of Object.entries(dailyControls))test(`daily mode holds: ${name}`,async()=>{const f=dailyFixture();mutate(f);const r=await decide(f);assert.equal(r.allowed,false,name);assert.equal(r.outcome,'held');assert.equal(r.hosted_execution_submitted,false);});
+test('fifteenth day cannot become a replacement slot',async()=>{const f=dailyFixture(13);f.now='2026-12-12T17:18:00Z';f.context.schedule='17 17 12 12 *';assert.equal((await decide(f)).allowed,false);});
+test('missing earlier daily tick is retained as absence in complete history',async()=>{
+  const f=dailyFixture(2);f.history.splice(1,1);const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'daily_missing_prior_slot');assert.deepEqual(r.missing_prior_slots,[{expected_at:f.policy.slots[1].at,utc_day:'2026-11-29',classification:'no_run_in_complete_history'}]);
+});
+test('manual success cannot substitute for a missing scheduled day',async()=>{
+  const f=dailyFixture(1);f.history[0].event='workflow_dispatch';const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'daily_missing_prior_slot');
+});
+for(const conclusion of ['failure','cancelled','timed_out','skipped',null])test(`earlier daily ${conclusion} holds later automatic execution`,async()=>{const f=dailyFixture(1);f.history[0].conclusion=conclusion;assert.equal((await decide(f)).allowed,false);});
+test('earlier daily nonterminal attempt remains unknown, not reusable',async()=>{const f=dailyFixture(1);f.history[0].status='in_progress';f.history[0].conclusion=null;assert.equal((await decide(f)).allowed,false);});
+test('earlier daily candidate rerun cannot restore the automatic chain',async()=>{const f=dailyFixture(1);f.history[0].run_attempt=2;assert.equal((await decide(f)).allowed,false);});
+test('later successful manual execution cannot clear a failed daily day',async()=>{
+  const f=dailyFixture(1);f.history[0].conclusion='failure';f.history.push({...f.history[0],id:401,event:'workflow_dispatch',conclusion:'success',created_at:'2026-11-28T19:00:00Z'});assert.equal((await decide(f)).allowed,false);
+});
+test('daily admission retains hold after failed manual execution in the epoch',async()=>{const f=dailyFixture();f.history.push({...f.runs[101],id:299,event:'workflow_dispatch',head_sha:f.context.sha,created_at:'2026-11-28T16:00:00Z',conclusion:'failure'});assert.equal((await decide(f)).allowed,false);});
+test('daily history includes an intervening failure before daily epoch, without consuming a daily slot',async()=>{
+  const f=dailyFixture(),api=f.api;
+  f.history.push({...f.runs[101],id:299,event:'workflow_dispatch',head_sha:f.context.sha,created_at:'2026-11-28T03:00:00Z',conclusion:'failure'});
+  f.api=async path=>{
+    if(path.includes('/workflows/55/runs?')){const u=new URL(path,'https://api.github.com'),floor=Date.parse(u.searchParams.get('created').slice(2)),rows=f.history.filter(r=>Date.parse(r.created_at)>=floor);return {total_count:rows.length,workflow_runs:u.searchParams.get('page')==='1'?rows:[]};}
+    return api(path);
+  };
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'prior_run_not_successful');assert.equal(r.history_started_at,'2026-11-28T02:27:02Z');assert.deepEqual(r.candidate_ids,['301']);
+});
+test('approved scheduled baselines in history do not consume daily quota or become new attempts',async()=>{
+  const f=dailyFixture();const r=await decide(f);assert.equal(r.allowed,true);assert.deepEqual(r.candidate_ids,['301']);assert.deepEqual(r.prior_eligible_run_ids,[]);
+});
+for(const [name,change] of Object.entries({
+ 'missing approved row':f=>f.history=f.history.filter(r=>r.id!==101),
+ 'duplicate approved row':f=>f.history.push({...f.runs[101]}),
+ 'unreviewed baseline rerun':f=>Object.assign(f.history.find(r=>r.id===101),{run_attempt:2,status:'in_progress',conclusion:null}),
+ 'baseline nonterminal':f=>Object.assign(f.history.find(r=>r.id===101),{status:'in_progress',conclusion:null}),
+ 'baseline failed':f=>f.history.find(r=>r.id===101).conclusion='failure',
+ 'baseline head changed':f=>f.history.find(r=>r.id===101).head_sha='f'.repeat(40),
+ 'baseline event changed':f=>f.history.find(r=>r.id===101).event='workflow_dispatch',
+ 'baseline branch changed':f=>f.history.find(r=>r.id===101).head_branch='other',
+ 'baseline creation changed':f=>f.history.find(r=>r.id===101).created_at='2026-11-28T02:28:00Z',
+ 'baseline repository changed':f=>f.history.find(r=>r.id===101).repository.full_name='someone/playground',
+}))test(`daily complete history cannot contradict earlier baseline lookup: ${name}`,async()=>{const f=dailyFixture();change(f);const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,name==='duplicate approved row'?'history_duplicate_id':'baseline_history_mismatch');});
+test('successful daily predecessor without existing manifest-binding step is unknown',async()=>{const f=dailyFixture(1);f.jobs[301]=f.successJobs(f.history[0]);f.jobs[301][0].steps.pop();assert.equal((await decide(f)).allowed,false);});
+test('documentation-only heads may differ across daily days while each existing manifest binding succeeds',async()=>{
+  const f=dailyFixture(1);f.history[0].head_sha='f'.repeat(40);assert.equal((await decide(f)).allowed,true);
+});
+test('daily window is rechecked after API observation time passes',async()=>{const f=dailyFixture();let n=0;f.readNow=()=>++n===1?f.now:'2026-11-28T18:17:00Z';assert.equal((await decide(f)).reason,'daily_admission_window_closed');});
+test('daily incomplete paginated history does not become a missing-slot diagnosis',async()=>{
+  const f=dailyFixture(),api=f.api;f.api=async path=>{if(path.includes('/workflows/55/runs?'))return {total_count:2,workflow_runs:new URL(path,'https://api.github.com').searchParams.get('page')==='1'?[f.current]:[]};return api(path);};const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'history_incomplete');assert.equal(r.missing_prior_slots,undefined);
+});
+test('daily hold records an observed skipped hosted job separately from missing or unknown execution',async()=>{
+  const f=dailyFixture(1);f.jobs[301]=f.successJobs(f.history[0]);Object.assign(f.jobs[301][0],{conclusion:'skipped',steps:[]});
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'prior_hosted_job_not_successful');
+  assert.deepEqual(r.prior_observations,[{run_id:'301',run_attempt:1,head_sha:f.context.sha,event:'schedule',status:'completed',conclusion:'success',jobs_confirmed:true,classification:'hosted_job_skipped',hosted_job_count:1,hosted_status:'completed',hosted_conclusion:'skipped',execute_step_count:0}]);
+});
+test('daily hold records workflow failure without treating it as an application verdict',async()=>{
+  const f=dailyFixture(1);f.history[0].conclusion='failure';const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.prior_observations[0].classification,'workflow_failed');assert.equal(r.prior_observations[0].conclusion,'failure');assert.equal(r.prior_observations[0].run_id,'301');
+});
+test('daily unavailable job lookup preserves known nonterminal run identity and no raw diagnostics',async()=>{
+  const f=dailyFixture(1),api=f.api;f.history[0].status='in_progress';f.history[0].conclusion=null;
+  f.api=async path=>{if(path.includes('/runs/301/attempts/'))throw Error('sensitive fixture transport diagnostics');return api(path);};
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.prior_observations[0].classification,'workflow_nonterminal');assert.equal(r.prior_observations[0].jobs_confirmed,false);assert.equal(r.prior_observations[0].run_id,'301');assert.equal(JSON.stringify(r).includes('sensitive'),false);
 });
