@@ -50,6 +50,21 @@ function dailyFixture(day=0){
   f.history.push(structuredClone(f.runs[101]),structuredClone(f.runs[102]));
   return f;
 }
+function olderManual(f,changes={}){
+  const run={...f.current,id:90,event:'workflow_dispatch',run_attempt:1,status:'completed',conclusion:'failure',created_at:'2026-11-28T01:00:00Z',run_started_at:'2026-11-28T01:00:02Z',updated_at:'2026-11-28T01:01:00Z',...changes};
+  f.history.push(run);f.runs[90]=run;f.jobs[90]=f.successJobs(run);
+  Object.assign(f.jobs[90][0],{run_attempt:run.run_attempt,conclusion:run.conclusion,started_at:'2026-11-28T01:00:03Z',completed_at:'2026-11-28T01:01:00Z'});
+  const api=f.api;
+  f.api=async path=>{
+    const u=new URL(path,'https://api.github.com');
+    if(u.pathname.endsWith('/workflows/55/runs')){
+      f.calls.push(path);const created=u.searchParams.get('created'),floor=created?.startsWith('>=')?Date.parse(created.slice(2)):-Infinity;
+      const rows=f.history.filter(r=>Date.parse(r.created_at)>=floor);return {total_count:rows.length,workflow_runs:u.searchParams.get('page')==='1'?rows:[]};
+    }
+    return api(path);
+  };
+  return run;
+}
 
 test('first exact scheduled slot admits with two reviewed CI baselines and complete history',async()=>{const f=fixture(),r=await decide(f);assert.equal(r.allowed,true);assert.equal(r.slot,1);assert.deepEqual(r.candidate_ids,['201']);assert.equal(f.sourceChecks,2);assert.ok(f.calls.some(p=>p.includes('page=2')));assert.equal(r.hosted_execution_submitted,false);});
 test('second genuine slot admits only after first hosted execution and artifact succeeded',async()=>{const f=second(),r=await decide(f);assert.equal(r.allowed,true);assert.equal(r.slot,2);assert.deepEqual(r.prior_eligible_run_ids,['201']);});
@@ -221,7 +236,7 @@ test('daily history includes an intervening failure before daily epoch, without 
   const f=dailyFixture(),api=f.api;
   f.history.push({...f.runs[101],id:299,event:'workflow_dispatch',head_sha:f.context.sha,created_at:'2026-11-28T03:00:00Z',conclusion:'failure'});
   f.api=async path=>{
-    if(path.includes('/workflows/55/runs?')){const u=new URL(path,'https://api.github.com'),floor=Date.parse(u.searchParams.get('created').slice(2)),rows=f.history.filter(r=>Date.parse(r.created_at)>=floor);return {total_count:rows.length,workflow_runs:u.searchParams.get('page')==='1'?rows:[]};}
+    if(path.includes('/workflows/55/runs?')){const u=new URL(path,'https://api.github.com'),created=u.searchParams.get('created'),floor=created?Date.parse(created.slice(2)):-Infinity,rows=f.history.filter(r=>Date.parse(r.created_at)>=floor);return {total_count:rows.length,workflow_runs:u.searchParams.get('page')==='1'?rows:[]};}
     return api(path);
   };
   const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'prior_run_not_successful');assert.equal(r.history_started_at,'2026-11-28T02:27:02Z');assert.deepEqual(r.candidate_ids,['301']);
@@ -261,4 +276,86 @@ test('daily unavailable job lookup preserves known nonterminal run identity and 
   const f=dailyFixture(1),api=f.api;f.history[0].status='in_progress';f.history[0].conclusion=null;
   f.api=async path=>{if(path.includes('/runs/301/attempts/'))throw Error('sensitive fixture transport diagnostics');return api(path);};
   const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.prior_observations[0].classification,'workflow_nonterminal');assert.equal(r.prior_observations[0].jobs_confirmed,false);assert.equal(r.prior_observations[0].run_id,'301');assert.equal(JSON.stringify(r).includes('sensitive'),false);
+});
+
+for(const conclusion of ['failure','success'])test(`older-created manual rerun with recent ${conclusion} cannot bypass daily history`,async()=>{
+  const f=dailyFixture();olderManual(f,{run_attempt:2,run_started_at:'2026-11-28T16:00:00Z',updated_at:'2026-11-28T16:10:00Z',conclusion});
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'prior_run_not_successful');assert.deepEqual(r.prior_eligible_run_ids,['90']);
+  assert.equal(r.prior_observations[0].history_scope,'inside_review_window');assert.ok(f.calls.filter(p=>p.includes('/workflows/55/runs?')).every(p=>!new URL(p,'https://api.github.com').searchParams.has('created')));
+});
+for(const started of ['2026-11-28T01:00:02Z','2026-11-28T16:00:00Z'])test(`unresolved older-created manual attempt starting ${started} holds as unknown`,async()=>{
+  const f=dailyFixture();olderManual(f,{status:'in_progress',conclusion:null,run_started_at:started,updated_at:'2026-11-28T16:10:00Z'});
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'older_history_timing_unconfirmed');assert.equal(r.prior_observations[0].classification,'older_history_timing_unknown');
+});
+test('completed pre-window failure is explicitly excluded without enlarging daily quota',async()=>{
+  const f=dailyFixture();olderManual(f);const r=await decide(f);assert.equal(r.allowed,true);assert.deepEqual(r.excluded_prior_run_ids,['90']);assert.deepEqual(r.prior_eligible_run_ids,[]);
+  assert.equal(r.prior_observations[0].classification,'completed_before_review_window');assert.equal(r.prior_observations[0].conclusion,'failure');assert.equal(r.prior_observations[0].jobs_confirmed,false);
+  assert.deepEqual(r.candidate_ids,['301']);assert.equal(r.remaining_automatic_candidates,13);assert.equal(f.calls.some(p=>p.includes('/runs/90/attempts/')),false);
+});
+test('updated-only crossing with complete old attempt jobs preserves an old failure outside the window',async()=>{
+  const f=dailyFixture();olderManual(f,{updated_at:'2026-11-28T16:10:00Z'});const r=await decide(f);assert.equal(r.allowed,true);assert.deepEqual(r.excluded_prior_run_ids,['90']);
+  assert.equal(r.prior_observations[0].classification,'completed_before_review_window');assert.equal(r.prior_observations[0].jobs_confirmed,true);assert.ok(f.calls.some(p=>p.includes('/runs/90/attempts/1/jobs?')));
+});
+test('older completed rerun entirely before the review window is not a new failure latch',async()=>{
+  const f=dailyFixture();olderManual(f,{run_attempt:2});assert.equal((await decide(f)).allowed,true);
+});
+for(const completed of ['2026-11-28T02:27:02Z','2026-11-28T03:00:00Z'])test(`updated-only crossing with job completion ${completed} remains relevant`,async()=>{
+  const f=dailyFixture();olderManual(f,{updated_at:'2026-11-28T16:10:00Z'});f.jobs[90][0].completed_at=completed;
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'prior_run_not_successful');assert.deepEqual(r.prior_eligible_run_ids,['90']);assert.equal(r.prior_observations[0].history_scope,'inside_review_window');
+});
+const oldTimingControls={
+ 'missing latest start':(f,r)=>delete r.run_started_at,
+ 'missing latest update':(f,r)=>delete r.updated_at,
+ 'invalid latest start':(f,r)=>r.run_started_at='not-a-date',
+ 'latest start before creation':(f,r)=>r.run_started_at='2026-11-28T00:59:59Z',
+ 'latest update before start':(f,r)=>r.updated_at='2026-11-28T01:00:01Z',
+ 'latest update in future':(f,r)=>r.updated_at='2026-11-28T18:00:00Z',
+ 'unknown terminal conclusion':(f,r)=>r.conclusion=null,
+ 'missing attempt number':(f,r)=>delete r.run_attempt,
+};
+for(const [name,mutate] of Object.entries(oldTimingControls))test(`older-created ambiguous run timing holds: ${name}`,async()=>{
+  const f=dailyFixture(),run=olderManual(f);mutate(f,run);const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'older_history_timing_unconfirmed');assert.equal(r.prior_observations[0].classification,'older_history_timing_unknown');
+});
+for(const [name,times] of Object.entries({
+ 'non-leap February29':{created_at:'2026-02-28T01:00:00Z',run_started_at:'2026-02-29T01:00:00Z',updated_at:'2026-03-02T01:00:00Z'},
+ 'September31':{created_at:'2026-09-30T01:00:00Z',run_started_at:'2026-09-31T01:00:00Z',updated_at:'2026-10-02T01:00:00Z'},
+ 'hour24':{created_at:'2026-11-27T23:00:00Z',run_started_at:'2026-11-27T24:00:00Z',updated_at:'2026-11-28T01:00:00Z'},
+}))test(`normalized impossible date cannot exclude older history: ${name}`,async()=>{
+  const f=dailyFixture();olderManual(f,times);const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'older_history_timing_unconfirmed');
+});
+test('updated-only old job evidence also refuses an impossible normalized date',async()=>{
+  const f=dailyFixture();olderManual(f,{created_at:'2026-09-30T00:00:00Z',run_started_at:'2026-09-30T01:00:00Z',updated_at:'2026-11-28T16:10:00Z'});
+  Object.assign(f.jobs[90][0],{started_at:'2026-09-31T01:00:00Z',completed_at:'2026-10-02T01:00:00Z'});const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'older_history_timing_unconfirmed');
+});
+const oldJobControls={
+ 'empty inventory':f=>f.jobs[90]=[],
+ 'missing start':f=>delete f.jobs[90][0].started_at,
+ 'missing completion':f=>delete f.jobs[90][0].completed_at,
+ 'reversed timestamps':f=>f.jobs[90][0].completed_at='2026-11-28T01:00:02Z',
+ 'job before latest attempt':f=>f.jobs[90][0].started_at='2026-11-28T00:59:00Z',
+ 'job after latest update':f=>f.jobs[90][0].completed_at='2026-11-28T16:11:00Z',
+ 'nonterminal job':f=>{f.jobs[90][0].status='in_progress';f.jobs[90][0].conclusion=null;},
+ 'wrong run':f=>f.jobs[90][0].run_id=89,
+ 'wrong head':f=>f.jobs[90][0].head_sha='f'.repeat(40),
+ 'wrong attempt':f=>f.jobs[90][0].run_attempt=2,
+ 'partial second job':f=>f.jobs[90].push({...f.jobs[90][0],id:2090,completed_at:null}),
+};
+for(const [name,mutate] of Object.entries(oldJobControls))test(`updated-only older history cannot be excluded from partial job evidence: ${name}`,async()=>{
+  const f=dailyFixture();olderManual(f,{updated_at:'2026-11-28T16:10:00Z'});mutate(f);const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'older_history_timing_unconfirmed');assert.equal(r.prior_observations[0].classification,'older_history_timing_unknown');
+});
+test('updated-only old history requires complete attempt-job pagination',async()=>{
+  const f=dailyFixture();olderManual(f,{updated_at:'2026-11-28T16:10:00Z'});const api=f.api;
+  f.api=async path=>path.includes('/runs/90/attempts/1/jobs?')?{total_count:2,jobs:new URL(path,'https://api.github.com').searchParams.get('page')==='1'?f.jobs[90]:[]}:api(path);
+  const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,'history_incomplete');assert.equal(r.prior_observations[0].classification,'older_history_timing_unknown');
+});
+test('unfiltered daily history still refuses overflow and incomplete inventory',async()=>{
+  for(const total of [1001,4]){const f=dailyFixture(),api=f.api;f.api=async path=>path.includes('/workflows/55/runs?')?{total_count:total,workflow_runs:new URL(path,'https://api.github.com').searchParams.get('page')==='1'?f.history:[]}:api(path);
+    const r=await decide(f);assert.equal(r.allowed,false);assert.equal(r.reason,total===1001?'history_shape_or_limit':'history_incomplete');}
+});
+test('a newer successful manual run cannot clear the older-created failed rerun',async()=>{
+  const f=dailyFixture();olderManual(f,{run_attempt:2,run_started_at:'2026-11-28T16:00:00Z',updated_at:'2026-11-28T16:10:00Z'});
+  f.history.push({...f.runs[90],id:91,run_attempt:1,created_at:'2026-11-28T16:30:00Z',run_started_at:'2026-11-28T16:30:01Z',updated_at:'2026-11-28T16:31:00Z',conclusion:'success'});assert.equal((await decide(f)).allowed,false);
+});
+test('qualification keeps its original creation-range query',async()=>{
+  const f=fixture(),r=await decide(f);assert.equal(r.allowed,true);assert.ok(f.calls.filter(p=>p.includes('/workflows/55/runs?')).every(p=>new URL(p,'https://api.github.com').searchParams.get('created')==='>='+f.policy.epoch.starts_at));
 });

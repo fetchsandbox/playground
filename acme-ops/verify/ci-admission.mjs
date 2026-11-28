@@ -115,6 +115,30 @@ function priorObservation(run,jobs=null) {
   return out;
 }
 
+// A run's creation time does not move when it is re-run. Inspect the latest
+// attempt before excluding older history from the daily failure latch.
+function olderDailyHistoryScope(run,jobs,startedAt,now) {
+  const validConclusion=v=>['success','failure','neutral','cancelled','skipped','timed_out','action_required','stale','startup_failure'].includes(v);
+  const validTime=v=>iso(v)&&new Date(v).toISOString()===(v.includes('.')?v:v.replace('Z','.000Z'));
+  const known=condition=>check(condition,'older_history_timing_unconfirmed');
+  known([run.created_at,run.run_started_at,run.updated_at,startedAt,now].every(validTime));
+  const created=Date.parse(run.created_at),started=Date.parse(run.run_started_at),updated=Date.parse(run.updated_at),boundary=Date.parse(startedAt),observed=Date.parse(now);
+  known(created<=started&&started<=updated&&updated<=observed&&Number.isInteger(run.run_attempt)&&run.run_attempt>=1);
+  known(run.status==='completed'&&validConclusion(run.conclusion));
+  if(started>=boundary)return 'inside_review_window';
+  if(updated<boundary)return 'outside_review_window';
+  // updated_at is not an execution timestamp. An updated-only crossing needs
+  // the complete latest-attempt job inventory, not a guessed new execution.
+  if(jobs===undefined)return 'inspect_jobs';
+  known(Array.isArray(jobs)&&jobs.length>0);
+  for(const job of jobs){
+    known(Number(job.run_id)===Number(run.id)&&job.head_sha===run.head_sha&&(job.run_attempt===undefined||job.run_attempt===run.run_attempt));
+    known(job.status==='completed'&&validConclusion(job.conclusion)&&validTime(job.started_at)&&validTime(job.completed_at));
+    known(Date.parse(job.started_at)>=started&&Date.parse(job.started_at)<=Date.parse(job.completed_at)&&Date.parse(job.completed_at)<=updated);
+  }
+  return jobs.every(j=>Date.parse(j.completed_at)<boundary)?'outside_review_window':'inside_review_window';
+}
+
 // Read one bounded, internally consistent snapshot; never treat a truncated page
 // or a success-only history search as a fresh execution budget.
 export async function completePages(getPage,key) {
@@ -210,8 +234,9 @@ export async function admission({policy,context,now,api,sourceCheck,readBaseline
       if(!daily)historicalManualRefs.add(`refs/heads/${run.head_branch}`);
     }
     result.history_started_at=historyStartedAt;
-    const history=await completePages(page=>api(`${prefix}/workflows/${current.workflow_id}/runs?created=${encodeURIComponent('>='+historyStartedAt)}&per_page=100&page=${page}`),'workflow_runs');
-    check(history.every(r=>id(r.id)&&r.workflow_id===current.workflow_id&&iso(r.created_at)&&Date.parse(r.created_at)>=Date.parse(historyStartedAt)),'history_run_identity');
+    const historyFilter=daily?'':`created=${encodeURIComponent('>='+historyStartedAt)}&`;
+    const history=await completePages(page=>api(`${prefix}/workflows/${current.workflow_id}/runs?${historyFilter}per_page=100&page=${page}`),'workflow_runs');
+    check(history.every(r=>id(r.id)&&r.workflow_id===current.workflow_id&&iso(r.created_at)&&(daily||Date.parse(r.created_at)>=Date.parse(historyStartedAt))),'history_run_identity');
     if(daily)for(const [runId,observed] of observedBaselines){
       const row=history.find(r=>String(r.id)===runId);
       check(row&&row.run_attempt===observed.run_attempt&&row.head_sha===observed.head_sha&&row.event===observed.event&&row.head_branch===observed.head_branch&&row.created_at===observed.created_at&&row.repository?.full_name===REPOSITORY&&row.status==='completed'&&row.conclusion==='success','baseline_history_mismatch');
@@ -223,9 +248,23 @@ export async function admission({policy,context,now,api,sourceCheck,readBaseline
     const approvedBaselineIds=new Set(daily?baseline.runs.map(r=>String(r.run_id)):[]);
     const others=history.filter(r=>String(r.id)!==String(current.id)&&!approvedBaselineIds.has(String(r.id))&&(['schedule','workflow_dispatch'].includes(r.event))&&(r.event==='schedule'?r.head_branch==='main':historicalManualRefs.has(`refs/heads/${r.head_branch}`)));
     result.prior_eligible_run_ids=[];result.future_unstarted_run_ids=[];result.prior_observations=[];
+    if(daily)result.excluded_prior_run_ids=[];
     for(const run of others){
       const observation=priorObservation(run);result.prior_observations.push(observation);
-      const jobs=await getJobs(run);
+      let jobs;
+      if(daily&&Date.parse(run.created_at)<Date.parse(historyStartedAt)){
+        Object.assign(observation,{run_started_at:iso(run.run_started_at)?run.run_started_at:null,updated_at:iso(run.updated_at)?run.updated_at:null,classification:'older_history_timing_unknown'});
+        let scope=olderDailyHistoryScope(run,undefined,historyStartedAt,readNow());
+        if(scope==='inspect_jobs'){
+          jobs=await getJobs(run);Object.assign(observation,priorObservation(run,jobs),{classification:'older_history_timing_unknown'});
+          scope=olderDailyHistoryScope(run,jobs,historyStartedAt,readNow());
+        }
+        observation.history_scope=scope;
+        if(scope==='outside_review_window'){
+          observation.classification='completed_before_review_window';result.excluded_prior_run_ids.push(String(run.id));continue;
+        }
+      }
+      jobs??=await getJobs(run);
       Object.assign(observation,priorObservation(run,jobs));
       if(futureUnstarted(run,jobs,current)){observation.classification='hosted_unstarted';result.future_unstarted_run_ids.push(String(run.id));continue;}
       result.prior_eligible_run_ids.push(String(run.id));
