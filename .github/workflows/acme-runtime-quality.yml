@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths: ['acme-ops/**', '.github/workflows/acme-runtime-quality.yml']
   workflow_dispatch:
+  # Two dated qualification ticks only. The policy hard-expires this epoch;
+  # replace these entries only after both scheduled receipts are reviewed.
+  schedule:
+    - cron: '27 2 28 11 *'
+    - cron: '42 2 28 11 *'
 
 jobs:
   runtime-quality:
@@ -33,12 +38,10 @@ jobs:
 
   hosted-duplicate-charge:
     # No hosted credentials on pull requests, including same-repository PRs.
-    # The exact qualification branch is temporary; remove it after promotion.
     if: >-
       github.repository == 'fetchsandbox/playground' &&
-      github.event_name == 'workflow_dispatch' &&
-      (github.ref == 'refs/heads/main' ||
-       github.ref == 'refs/heads/codex/recurring-acme-verification-20261127')
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') &&
+      github.ref == 'refs/heads/main'
     needs: runtime-quality
     runs-on: ubuntu-latest
     timeout-minutes: 35

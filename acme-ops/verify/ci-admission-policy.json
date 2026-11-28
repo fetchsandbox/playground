@@ -7,8 +7,7 @@
   "expected_source_sha256": "427a103e330cfc445e9e8a0e0600cf49c54c33fb58ffcacd1373df129436dd5e",
   "expected_contract_template_sha256": "cdc96fefe9d3802df90be891b8d2038f32265c11366362e0cf3417cddf01f8eb",
   "allowed_manual_refs": [
-    "refs/heads/main",
-    "refs/heads/codex/recurring-acme-verification-20261127"
+    "refs/heads/main"
   ],
   "epoch": {
     "id": "acme-duplicate-charge-20261128-0227",

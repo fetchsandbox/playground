@@ -67,9 +67,10 @@ manual runs do not establish scheduled execution or customer adoption.
 
 The existing **Acme runtime quality** workflow has a manual hosted job for
 `duplicate-charge-remediation`. Local checks run first. Hosted execution is
-restricted to this repository and the explicitly allowed main/qualification
-branch, using the `acme-hosted-verification` GitHub Environment. Pull requests
-receive no hosted account credential. There is no recurring schedule yet.
+restricted to this repository's main branch, using the
+`acme-hosted-verification` GitHub Environment. Pull requests receive no hosted
+account credential. The two dated qualification entries below are separate
+from a daily schedule, which is not configured.
 
 The hosted job uses Node 22.23.4 and the runner's pinned published MCP package.
 It creates one fresh attempt directory per GitHub run/attempt, serializes hosted
@@ -110,15 +111,18 @@ suspected. Preserve the affected attempt and resolve only its owned resources.
 
 Promotion requires two fresh runs on the selected source, intended-worker
 failure controls and independent receipt/cleanup readback. Remove the temporary
-qualification branch from both the workflow and Environment policy when main
-is promoted. Select cadence and budget from measured complete runs, and observe
+qualification branch from the Environment policy when main is promoted; the
+workflow now admits main only. Select cadence and budget from measured complete runs, and observe
 two actual scheduled ticks before describing recurring execution as operational.
 
 ### Bounded scheduling admission
 
-`acme-ops/verify/ci-admission-policy.json` records a proposed pair of dated UTC
+`acme-ops/verify/ci-admission-policy.json` records a pair of dated UTC
 qualification slots, their expiry, reviewed runtime revision and two manual CI
-receipts. A policy file alone enables no schedule. Before any scheduled hosted
+receipts: November 28, 2026 at 02:27 and 02:42 UTC, with hard expiry at 04:00 UTC.
+The corresponding cron entries take effect only when this workflow is on the
+default branch; configuration is not evidence that either tick executed.
+Before any scheduled hosted
 submission, the existing CI job must admit it under its concurrency lock.
 Admission checks the exact repository, workflow, main ref, first run attempt,
 complete GitHub history and the two-slot budget. Previous failed, started but
