@@ -547,13 +547,13 @@
     },
     "duplicate-charge-remediation": {
       "workflow": "duplicate-charge-remediation",
-      "receipt_url": "https://fetchsandbox.com/runs/68f4a6d5a9?flow=vr_1f46b2bd58ec45aaa6ad8b7db2839571",
-      "source": "docs/evidence/duplicate-charge-repeat-run-20261127.json",
-      "checked_at": "2026-11-28T01:24:31.022915+00:00",
+      "receipt_url": "https://fetchsandbox.com/runs/ce0744d610?flow=vr_fec286bcad80494db58a57a226c0d450",
+      "source": "docs/evidence/duplicate-charge-ci-20261127.json",
+      "checked_at": "2026-11-28T01:57:30.962321+00:00",
       "http": 200,
-      "snapshot_at": "2026-11-28T01:20:45.745411+00:00",
+      "snapshot_at": "2026-11-28T01:56:03.263007+00:00",
       "app_version": {
-        "value": "acme-ops-duplicate-charge-remediation-1.0.0-e38fdb3",
+        "value": "acme-ops-duplicate-charge-remediation-1.0.0-eba4595",
         "source": "declared"
       },
       "verdict": "verified",
@@ -1725,5 +1725,5 @@
       "scope": "application_workflow_v1"
     }
   },
-  "updated_at": "2026-11-28T01:24:31.022915+00:00"
+  "updated_at": "2026-11-28T01:57:30.962321+00:00"
 }

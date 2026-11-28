@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "mode": "qualification",
+  "repository": "fetchsandbox/playground",
+  "workflow_path": ".github/workflows/acme-runtime-quality.yml",
+  "reviewed_source_commit": "eba4595194d8bbcaed2f91f3738525e525bcdfdf",
+  "expected_source_sha256": "427a103e330cfc445e9e8a0e0600cf49c54c33fb58ffcacd1373df129436dd5e",
+  "expected_contract_template_sha256": "cdc96fefe9d3802df90be891b8d2038f32265c11366362e0cf3417cddf01f8eb",
+  "allowed_manual_refs": [
+    "refs/heads/main",
+    "refs/heads/codex/recurring-acme-verification-20261127"
+  ],
+  "epoch": {
+    "id": "acme-duplicate-charge-20261128-0227",
+    "starts_at": "2026-11-28T02:00:00Z",
+    "expires_at": "2026-11-28T04:00:00Z"
+  },
+  "slots": [
+    {
+      "cron": "27 2 28 11 *",
+      "at": "2026-11-28T02:27:00Z"
+    },
+    {
+      "cron": "42 2 28 11 *",
+      "at": "2026-11-28T02:42:00Z"
+    }
+  ],
+  "minimum_remaining_seconds": 2100,
+  "baseline_evidence_file": "docs/evidence/duplicate-charge-ci-20261127.json"
+}

@@ -58,6 +58,11 @@ reuse the Acme contract for a different API. Record the missing runner explicitl
 
 The [dated duplicate-charge repeat-run record](evidence/duplicate-charge-repeat-run-20261127.json) identifies the tested source, separate receipts, cleanup observations and remaining limits. It does not certify a later checkout or an operational CI schedule.
 
+The later [manual CI qualification record](evidence/duplicate-charge-ci-20261127.json)
+retains two independent Linux executions at `eba4595`, each with 23 held checks,
+stored receipt readback and cleanup on one retained internal account. These
+manual runs do not establish scheduled execution or customer adoption.
+
 ### Maintainer CI qualification
 
 The existing **Acme runtime quality** workflow has a manual hosted job for
@@ -108,6 +113,36 @@ failure controls and independent receipt/cleanup readback. Remove the temporary
 qualification branch from both the workflow and Environment policy when main
 is promoted. Select cadence and budget from measured complete runs, and observe
 two actual scheduled ticks before describing recurring execution as operational.
+
+### Bounded scheduling admission
+
+`acme-ops/verify/ci-admission-policy.json` records a proposed pair of dated UTC
+qualification slots, their expiry, reviewed runtime revision and two manual CI
+receipts. A policy file alone enables no schedule. Before any scheduled hosted
+submission, the existing CI job must admit it under its concurrency lock.
+Admission checks the exact repository, workflow, main ref, first run attempt,
+complete GitHub history and the two-slot budget. Previous failed, started but
+unconfirmed, or otherwise unknown eligible attempts hold further scheduled
+execution. Later queued attempts that have not started are distinguished from
+already executed attempts; GitHub run-number order is not execution order.
+
+The application source, packages, build configuration and existing contract must
+match the reviewed revision. After the existing runner finishes, its own saved
+source and rule-template fingerprints must match the reviewed manual baseline.
+A different fingerprint holds CI even if that separate business receipt is
+verified. This comparison consumes the runner's manifest; it adds no business
+judge. Each admission decision is a separate retained JSON artifact and is not
+an application result. GitHub history/authentication errors fail closed.
+
+The qualification proposal permits at most two new scheduled executions, with
+five fresh provider environments per attempt and the existing 35-minute hosted
+job ceiling. Missed, late, replaced, cancelled or held ticks remain unmeasured;
+do not substitute a manual rerun or reuse a prior artifact. Review exact run IDs
+and receipts before promotion. The repository/account owner, Raj
+(`rnagulapalle`), owns failure triage and workflow disablement; the active
+implementation task retains evidence. Any later daily policy is a separate
+reviewed change. Two short-interval qualification ticks would not prove an
+unobserved daily cadence, public signup or external retention.
 
 ## Scenarios and evidence
 

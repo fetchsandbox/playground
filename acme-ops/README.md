@@ -2,6 +2,45 @@
 
 [Business guides for every workflow](../docs/WORKFLOWS.md) · [Coding-agent verification loop](../AGENTS.md) · [Proof scope and limits](../docs/VERIFICATION.md)
 
+## Try the duplicate-charge regression locally
+
+Start with the existing [duplicate-charge tests](test/duplicate-charge-remediation.test.ts).
+They check refund-once behavior, approval limits, disputed charges and a refund
+recorded while approval is waiting. You need Node.js 22 or later and npm. From
+the repository root:
+
+```bash
+cd acme-ops
+npm ci
+npm test -- test/duplicate-charge-remediation.test.ts
+```
+
+The November 27, 2026 local check passed all 12 tests. The tests use synthetic
+records, local HTTP provider fixtures, in-memory state and template drafts.
+No FetchSandbox account, provider account, model key, Docker or cloud setup is
+needed. Dependency installation needs internet access; the tests use loopback
+HTTP. This result does not establish live refunds, inbox delivery, persistent
+storage or agent performance.
+
+Read the [business rule and contract](../docs/workflows/duplicate-charge-remediation.md)
+before adapting it. For optional hosted verification, first authenticate through
+the [supported FetchSandbox setup](https://fetchsandbox.com/mcp) using a private
+`FETCHSANDBOX_API_KEY` or your existing FetchSandbox credential store. You also
+need network access, `npx` and managed-relay access. From `acme-ops`:
+
+```bash
+npm run bundle
+node verify/relay-proof.mjs duplicate-charge-remediation
+```
+
+This separate path uses hosted resources and disposable provider credentials;
+it does not require live vendor keys. Follow the [verification guide](../docs/VERIFICATION.md)
+and inspect the receipt and cleanup outcome. Ordinary-user signup and first-run
+access are separate onboarding checks, and no pricing or access allowance is
+implied by the local test result.
+
+## Package scope
+
 Fifty-one ACME operations workflows, each a **standalone Amazon Bedrock AgentCore
 runtime**. Each runtime runs several agents in parallel across the systems
 it needs: Stripe, HubSpot, Zendesk, Slack, Gmail, Google Calendar, Asana,
