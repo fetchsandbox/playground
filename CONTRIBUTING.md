@@ -21,14 +21,28 @@ Contributions of every size are welcome. Examples:
 
 ## Development setup
 
-You need Node.js 22 or later, npm and Python 3.
+Start with one local business rule. You need Git, Node.js 22 or later and npm:
 
 ```bash
 git clone https://github.com/fetchsandbox/playground.git
 cd playground/acme-ops
 npm ci
+npm test -- test/duplicate-charge-remediation.test.ts
+```
+
+The November 27, 2026 local check passed all 12 tests in that file. They use
+synthetic provider fixtures over loopback HTTP, in-memory state and template
+drafts. Installation needs internet access; these tests need no FetchSandbox
+account, provider/model credentials, Docker or cloud setup. They are local
+business-rule tests, not a hosted receipt, storage-durability or agent evaluation.
+Read the [case guide](docs/workflows/duplicate-charge-remediation.md) before
+changing the rule.
+
+For the full contribution checks, also install Python 3. From `acme-ops`:
+
+```bash
 npm run check      # TypeScript
-npm test           # local tests against documented provider behaviour; no network
+npm test           # local tests against documented provider behaviour
 npm run bundle
 cd ..
 python3 scripts/workflow_docs.py --check   # generated guides are current
@@ -69,9 +83,15 @@ These keep the workflows trustworthy for the people who adopt them.
    Keep existing check ids, and say in the PR what changed in the contract.
 4. Regenerate guides with `python3 scripts/workflow_docs.py`. Don't edit
    generated guides by hand.
-5. If you have FetchSandbox access, run
-   `node acme-ops/verify/relay-proof.mjs <workflow>` from `acme-ops/` and
-   commit the new receipt. Otherwise say it wasn't run.
+5. Hosted verification is optional and separate from the local tests. It needs
+   FetchSandbox account authentication through a private `FETCHSANDBOX_API_KEY`
+   or the existing credential store, network access, `npx` and managed-relay
+   access. Follow the [verification guide](docs/VERIFICATION.md), then run
+   `npm run bundle` and `node verify/relay-proof.mjs <workflow>` from `acme-ops/`.
+   For the first case, use `duplicate-charge-remediation` as the workflow.
+   Inspect the matching receipt and cleanup result; submit only reviewed,
+   sanitized evidence and preserve historical receipts. Do not commit the
+   private attempt directory or credentials. Otherwise say it wasn't run.
 
 ## Adding a workflow
 

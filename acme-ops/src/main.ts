@@ -54,7 +54,7 @@ const server = createAgentServer(engine as Engine<unknown>, log, {
 });
 const port = Number(process.env.PORT ?? 8080);
 server.listen(port, process.env.HOST ?? "0.0.0.0", () =>
-  log.info("listening", { port, providers: Object.keys(endpoints), store: store.constructor.name, verifier: !!process.env.FETCHSANDBOX_VERIFIER_TOKEN }),
+  log.info("listening", { port, providers: Object.keys(endpoints), store: store instanceof FileStore ? "FileStore" : store instanceof DynamoStore ? "DynamoStore" : store instanceof MemoryStore ? "MemoryStore" : "unknown", verifier: !!process.env.FETCHSANDBOX_VERIFIER_TOKEN }),
 );
 
 // Kit v2 timers outside AgentCore (containers, local): wake due runs on an interval.

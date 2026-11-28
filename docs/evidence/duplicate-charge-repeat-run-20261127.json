@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "workflow": "duplicate-charge-remediation",
+  "recorded_date": "2026-11-27",
+  "timezone": "America/Los_Angeles",
+  "scope": "Two independent direct application executions through the existing Acme runner and hosted application_workflow_v1 contract, with fresh isolated provider environments. These are manual qualification cycles, not scheduled CI or native-agent acceptance.",
+  "source": {
+    "repository": "https://github.com/fetchsandbox/playground",
+    "commit": "e38fdb3083e3540c9ce20afc0d0d0e9ca4710fbe",
+    "app_version": {
+      "value": "acme-ops-duplicate-charge-remediation-1.0.0-e38fdb3",
+      "source": "declared"
+    },
+    "source_sha256": "e3507fd6385f4a9a02b79b70ece7b8758471f7a460b3550ddc72646a11cda708",
+    "contract": "acme-ops/verify/contracts/duplicate-charge-remediation.mjs",
+    "contract_template_sha256": "cdc96fefe9d3802df90be891b8d2038f32265c11366362e0cf3417cddf01f8eb",
+    "identity_limit": "The source and bundle were locally hashed; the stored application version is declared, not independently attested. Both cycles used the same clean source and rule template."
+  },
+  "runtime": {
+    "mcp": {
+      "name": "fetchsandbox",
+      "version": "0.7.34"
+    },
+    "backend_advertised": {
+      "commit": "e135f719cf9e8038376134c8754bc895588df84a",
+      "built_at": "2026-11-28T00:45:57.498716+00:00",
+      "env": "unknown"
+    }
+  },
+  "command": {
+    "working_directory": "acme-ops",
+    "build": "npm run bundle",
+    "execute": "node verify/relay-proof.mjs duplicate-charge-remediation",
+    "prerequisites": "Use the maintained package and verification guides for Node, dependencies, FetchSandbox authentication and managed-relay access."
+  },
+  "required_check_ids": [
+    "baseline",
+    "refund_reconciled",
+    "large_refund_parked",
+    "large_refund_approved",
+    "large_refund_rejected",
+    "approve_by_stranger_refused",
+    "rerun_refunds_nothing",
+    "ambiguous_not_refunded",
+    "different_purchase_kept",
+    "two_customers",
+    "ceiling_halts",
+    "unknown_customer",
+    "duplicate_start",
+    "concurrent_start",
+    "invalid_window_rejected",
+    "stripe_auth_failure",
+    "hubspot_rate_limited",
+    "gmail_auth_failure",
+    "slack_rate_limited",
+    "restart_while_parked",
+    "disputed_charge_excluded",
+    "dispute_outage_fails_closed",
+    "manual_refund_race"
+  ],
+  "cycles": [
+    {
+      "cycle": 1,
+      "receipt_url": "https://fetchsandbox.com/runs/0a67249885?flow=vr_7cd346c0bc8442fba4c84c41f7615b0f",
+      "snapshot_at": "2026-11-28T01:16:41.717742+00:00",
+      "app_version": {
+        "value": "acme-ops-duplicate-charge-remediation-1.0.0-e38fdb3",
+        "source": "declared"
+      },
+      "verdict": "verified",
+      "app_verified": true,
+      "complete": true,
+      "counts": {
+        "held": 23,
+        "violated": 0,
+        "unmeasured": 0
+      },
+      "required_check_ids_match": true,
+      "resolved_contract_sha256": "a7b6a49b5994273101e7cec6460df9bd9b3fdf5b1fc3fbe5dc5d370b8d51994f",
+      "whole_cycle_seconds": 196.42,
+      "provider_environments": 5,
+      "cleanup": {
+        "application_stopped": true,
+        "mcp_stopped": true,
+        "handoff_removed": true,
+        "tunnel_absent": true,
+        "attempt_terminal": true,
+        "provider_resources_absent": true,
+        "all_owned_resources_ok": true
+      },
+      "post_cleanup_readback": {
+        "http": 200,
+        "checked_at": "2026-11-28T01:24:29.869220+00:00",
+        "phase": "after provider cleanup and account-key revocation",
+        "app_verified": true,
+        "complete": true,
+        "verdict": "verified"
+      },
+      "provider_observations": [
+        {
+          "id": "disputed_charge_excluded",
+          "status": "held",
+          "provider_counts": [
+            {
+              "provider": "stripe",
+              "collection": "refunds",
+              "expected": 0,
+              "actual": 0,
+              "rule_status": "held",
+              "source": "derived_from_saved_provider_records"
+            }
+          ]
+        },
+        {
+          "id": "manual_refund_race",
+          "status": "held",
+          "provider_counts": [
+            {
+              "provider": "stripe",
+              "collection": "refunds",
+              "expected": 1,
+              "actual": 1,
+              "rule_status": "held",
+              "source": "derived_from_saved_provider_records"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "cycle": 2,
+      "receipt_url": "https://fetchsandbox.com/runs/68f4a6d5a9?flow=vr_1f46b2bd58ec45aaa6ad8b7db2839571",
+      "snapshot_at": "2026-11-28T01:20:45.745411+00:00",
+      "app_version": {
+        "value": "acme-ops-duplicate-charge-remediation-1.0.0-e38fdb3",
+        "source": "declared"
+      },
+      "verdict": "verified",
+      "app_verified": true,
+      "complete": true,
+      "counts": {
+        "held": 23,
+        "violated": 0,
+        "unmeasured": 0
+      },
+      "required_check_ids_match": true,
+      "resolved_contract_sha256": "50a8d80e713e6318816e77ade996f94998e91181c08c48ae8565cb85acef81d0",
+      "whole_cycle_seconds": 169.795,
+      "provider_environments": 5,
+      "cleanup": {
+        "application_stopped": true,
+        "mcp_stopped": true,
+        "handoff_removed": true,
+        "tunnel_absent": true,
+        "attempt_terminal": true,
+        "provider_resources_absent": true,
+        "all_owned_resources_ok": true
+      },
+      "post_cleanup_readback": {
+        "http": 200,
+        "checked_at": "2026-11-28T01:24:31.022915+00:00",
+        "phase": "after provider cleanup and account-key revocation",
+        "app_verified": true,
+        "complete": true,
+        "verdict": "verified"
+      },
+      "provider_observations": [
+        {
+          "id": "disputed_charge_excluded",
+          "status": "held",
+          "provider_counts": [
+            {
+              "provider": "stripe",
+              "collection": "refunds",
+              "expected": 0,
+              "actual": 0,
+              "rule_status": "held",
+              "source": "derived_from_saved_provider_records"
+            }
+          ]
+        },
+        {
+          "id": "manual_refund_race",
+          "status": "held",
+          "provider_counts": [
+            {
+              "provider": "stripe",
+              "collection": "refunds",
+              "expected": 1,
+              "actual": 1,
+              "rule_status": "held",
+              "source": "derived_from_saved_provider_records"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "same_source_and_rule_template": true,
+    "independent_sessions_and_fresh_fixtures": true,
+    "resolved_contracts_byte_identical": false,
+    "fixture_difference": "Fresh Stripe fixture identifiers are bound by seed into disputed-charge and manual-refund-race provider assertions; resolved contracts are not byte-identical.",
+    "inference_limit": "Two accepted cycles are a bounded repeat-run qualification, not a reliability percentage or proof of every provider failure."
+  },
+  "prior_setup_attempt": {
+    "exit_code": 2,
+    "outcome": "setup_or_execution_uncertain",
+    "failure_code": "application_runtime_binding_mismatch",
+    "business_execution_submitted": false,
+    "cleanup_confirmed": true,
+    "acceptance": "Not counted as a passing application cycle."
+  },
+  "historical_receipt_preserved": "acme-ops/verify/receipts/duplicate-charge-remediation.json",
+  "limits": [
+    "Customer communication is a Gmail draft, not inbox delivery.",
+    "Provider refund-count observations directly cover disputed_charge_excluded and manual_refund_race; most other assertions inspect saved application state.",
+    "The concurrent_start contract replays an existing start; it is not a claim about simultaneous first delivery.",
+    "No live-provider or real-money execution is established.",
+    "No native-agent acceptance, deployed application, protected hosted CI, scheduled ticks or customer adoption is established by these cycles."
+  ],
+  "not_deployed": true
+}

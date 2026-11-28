@@ -2,6 +2,45 @@
 
 [Business guides for every workflow](../docs/WORKFLOWS.md) · [Coding-agent verification loop](../AGENTS.md) · [Proof scope and limits](../docs/VERIFICATION.md)
 
+## Try the duplicate-charge regression locally
+
+Start with the existing [duplicate-charge tests](test/duplicate-charge-remediation.test.ts).
+They check refund-once behavior, approval limits, disputed charges and a refund
+recorded while approval is waiting. You need Node.js 22 or later and npm. From
+the repository root:
+
+```bash
+cd acme-ops
+npm ci
+npm test -- test/duplicate-charge-remediation.test.ts
+```
+
+The November 27, 2026 local check passed all 12 tests. The tests use synthetic
+records, local HTTP provider fixtures, in-memory state and template drafts.
+No FetchSandbox account, provider account, model key, Docker or cloud setup is
+needed. Dependency installation needs internet access; the tests use loopback
+HTTP. This result does not establish live refunds, inbox delivery, persistent
+storage or agent performance.
+
+Read the [business rule and contract](../docs/workflows/duplicate-charge-remediation.md)
+before adapting it. For optional hosted verification, first authenticate through
+the [supported FetchSandbox setup](https://fetchsandbox.com/mcp) using a private
+`FETCHSANDBOX_API_KEY` or your existing FetchSandbox credential store. You also
+need network access, `npx` and managed-relay access. From `acme-ops`:
+
+```bash
+npm run bundle
+node verify/relay-proof.mjs duplicate-charge-remediation
+```
+
+This separate path uses hosted resources and disposable provider credentials;
+it does not require live vendor keys. Follow the [verification guide](../docs/VERIFICATION.md)
+and inspect the receipt and cleanup outcome. Ordinary-user signup and first-run
+access are separate onboarding checks, and no pricing or access allowance is
+implied by the local test result.
+
+## Package scope
+
 Fifty-one ACME operations workflows, each a **standalone Amazon Bedrock AgentCore
 runtime**. Each runtime runs several agents in parallel across the systems
 it needs: Stripe, HubSpot, Zendesk, Slack, Gmail, Google Calendar, Asana,
@@ -134,7 +173,8 @@ a loopback port and proves it through FetchSandbox's managed relay:
 
 1. `manage_tunnel open` exposes the runtime to the verifier only. No ngrok is
    needed, and direct requests get a 404.
-2. `validate_integration { providers, app_base_url }` creates isolated twins.
+2. `plan_rehearsal` allocates the owned environment once. A same-session status
+   read and owned resource reads bind its exact isolated twins.
    The runtime is restarted with each provider's `<P>_BASE_URL` / `<P>_API_KEY`
    pointed at them.
 3. `application_workflow_v1` is configured from
@@ -146,13 +186,51 @@ a loopback port and proves it through FetchSandbox's managed relay:
 4. `install_test_credentials` writes the private handoff file. It's loaded with
    `node --env-file` and never read or printed. `X-Flow-Run-Id` is stamped on
    every provider call.
-5. Preflight, execute once, poll the same run. The receipt goes to
-   `verify/receipts/<workflow>.json`.
+5. Preflight, submit once through `run_rehearsal`, and poll that exact run with
+   `get_rehearsal`. Retrieve the owner receipt and its public summary independently.
+   The private attempt directory holds `receipt.json`, `manifest.json`,
+   `receipt-readback.json`, `cleanup.json` and `outcome.json`. Historical files in
+   `verify/receipts/` are never overwritten automatically.
 
 ```bash
 npm run bundle
 node verify/relay-proof.mjs support-escalation
 ```
+
+The runner requires Node 22+ and uses `fetchsandbox-mcp@0.7.34`. It creates a
+fresh private output directory and prints its path. `PROOF_OUT_DIR` may name an
+explicit **nonexistent** directory; an existing directory is refused. `PROOF_PORT`
+defaults to 8080, and `PROOF_BUNDLE` can select a built entry point. Per-workflow
+and per-port locks prevent overlapping attempts; do not remove a lock until its
+recorded process and remote attempt have been investigated.
+
+The default attempt budget is 1,500 seconds, followed by bounded cleanup
+(up to 90 seconds for remote cleanup, plus local process shutdown). Set
+`PROOF_TIMEOUT_SECONDS` between 30 and 3,600 only after measuring the selected
+contract. Environment creation and business execution each use the published single-submit
+operations. Generic contract configuration can retry inside the client; the
+engine rejects a second active contract. If its response is uncertain, the runner
+reads the same session to recover and stop that attempt without execution. It
+does not re-plan the already-reviewed contract on each cycle. The
+app uses its existing FileStore with a new state file and only the session's
+provider bindings. Ambient cloud, provider and background-task settings are
+excluded. A requested runtime restart retains that attempt's state file.
+
+Exit 0 requires the exact required checks, matching stored result and source,
+and confirmed cleanup of owned processes, handoff, relay and returned provider
+environments. Exit 1 means the measured application was not verified; exit 2
+means setup, execution, evidence or cleanup is uncertain. Read the outcome and
+receipt together. Account-key rotation/revocation remains the account owner's
+responsibility. These direct application runs do not establish native-agent
+acceptance or live provider behavior.
+
+Attempt files can contain synthetic application inputs and private evidence.
+Never upload the whole directory, state file, credentials, package cache or raw
+traces. Review the small receipt/manifest/readback/cleanup/outcome files before
+sharing. Promote a current result through the existing catalog audit process;
+a checked-in historical receipt is not a new execution.
+
+See the [dated repeat-run evidence](../docs/evidence/duplicate-charge-repeat-run-20261127.json) for the exact tested revisions and separate receipts.
 
 Each contract covers the happy path and approve, reject and stranger-approval
 paths. It also covers duplicate and 4× concurrent triggers, input

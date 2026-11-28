@@ -2,7 +2,7 @@
   "schema_version": 1,
   "audited_at": "2026-10-27T18:06:07.393162+00:00",
   "selection": "Latest saved snapshot timestamp among committed receipts and additional known observed runs; not an account-wide discovery of every run.",
-  "scope": "Historical saved receipts, public summary read-back only. No workflow rerun.",
+  "scope": "Saved receipt readbacks. The original catalog audit is historical; later entries can reference independently executed qualification cycles. Each entry retains its own checked_at and source. Updating one entry does not recheck other workflows.",
   "counts": {
     "inconclusive": 20,
     "failing": 23,
@@ -547,13 +547,13 @@
     },
     "duplicate-charge-remediation": {
       "workflow": "duplicate-charge-remediation",
-      "receipt_url": "https://fetchsandbox.com/runs/942df07202?flow=vr_32045f5c19c54d8fa57cc7504523a437",
-      "source": "acme-ops/verify/receipts/duplicate-charge-remediation.json",
-      "checked_at": "2026-10-27T18:03:57.858194+00:00",
+      "receipt_url": "https://fetchsandbox.com/runs/ce0744d610?flow=vr_fec286bcad80494db58a57a226c0d450",
+      "source": "docs/evidence/duplicate-charge-ci-20261127.json",
+      "checked_at": "2026-11-28T01:57:30.962321+00:00",
       "http": 200,
-      "snapshot_at": "2026-10-19T14:54:28.218929+00:00",
+      "snapshot_at": "2026-11-28T01:56:03.263007+00:00",
       "app_version": {
-        "value": "acme-ops-duplicate-charge-remediation-1.0.0-639dac1",
+        "value": "acme-ops-duplicate-charge-remediation-1.0.0-eba4595",
         "source": "declared"
       },
       "verdict": "verified",
@@ -1724,5 +1724,6 @@
       ],
       "scope": "application_workflow_v1"
     }
-  }
+  },
+  "updated_at": "2026-11-28T01:57:30.962321+00:00"
 }
