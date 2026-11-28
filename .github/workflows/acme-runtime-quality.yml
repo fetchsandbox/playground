@@ -6,11 +6,11 @@ on:
     branches: [main]
     paths: ['acme-ops/**', '.github/workflows/acme-runtime-quality.yml']
   workflow_dispatch:
-  # Two dated qualification ticks only. The policy hard-expires this epoch;
-  # replace these entries only after both scheduled receipts are reviewed.
+  # One reviewed recovery pair after the original slots had no observed runs.
+  # Original epoch/history/two-candidate budget remain across both windows.
   schedule:
-    - cron: '27 2 28 11 *'
-    - cron: '42 2 28 11 *'
+    - cron: '17 6 28 11 *'
+    - cron: '2 7 28 11 *'
 
 jobs:
   runtime-quality:
