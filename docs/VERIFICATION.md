@@ -119,7 +119,23 @@ two actual scheduled ticks before describing recurring execution as operational.
 
 `acme-ops/verify/ci-admission-policy.json` records a pair of dated UTC
 qualification slots, their expiry, reviewed runtime revision and two manual CI
-receipts: November 28, 2026 at 02:27 and 02:42 UTC, with hard expiry at 04:00 UTC.
+receipts. The initial November 28, 2026 slots at 02:27 and 02:42 UTC had no
+scheduled runs in the complete GitHub history read at 03:27:06 UTC, after their
+03:25 final-admission cutoff. Both checks remain unmeasured; no application
+failure or scheduler root cause is inferred. The [schedule observation record](evidence/duplicate-charge-schedule-20261128.json)
+preserves that result separately from manual application receipts.
+
+The single recovery proposal replaces those cron entries with November 28 at
+06:17 and 07:02 UTC, with final admission at 07:25 and hard expiry at 08:00 UTC.
+Activation requires the original 04:00 expiry and a fresh readback of history,
+dedicated-account activity and owned resources with no unresolved attempt.
+Target activation by 04:17 leaves at least two hours before the first slot; a
+later merge requires another timing review. The slots are 45 minutes apart.
+It retains the original epoch ID, 02:00 history start, two-candidate budget,
+manual baseline and application fingerprints. No helper or runtime change is
+part of this recovery. Longer merge lead time is an experiment, not an identified
+remedy or a timing guarantee. If this reviewed recovery is also absent or
+ambiguous, stop for platform investigation; do not keep renewing the epoch.
 The corresponding cron entries take effect only when this workflow is on the
 default branch; configuration is not evidence that either tick executed.
 Before any scheduled hosted
@@ -138,10 +154,17 @@ verified. This comparison consumes the runner's manifest; it adds no business
 judge. Each admission decision is a separate retained JSON artifact and is not
 an application result. GitHub history/authentication errors fail closed.
 
-The qualification proposal permits at most two new scheduled executions, with
+The qualification proposal permits at most two scheduled candidates across the
+original and recovery windows, with
 five fresh provider environments per attempt and the existing 35-minute hosted
 job ceiling. Missed, late, replaced, cancelled or held ticks remain unmeasured;
-do not substitute a manual rerun or reuse a prior artifact. Review exact run IDs
+do not substitute a manual rerun or reuse a prior artifact. A late original
+event remains in the retained history and budget. An obsolete cron is refused
+for that event. A later same-head event whose hosted job is confirmed unstarted
+can coexist while the first candidate is admitted; it still consumes a candidate
+and cannot permit a third submission. Mixed source heads, wrong slot order, a
+rerun or a failed/unknown predecessor holds admission. Do not exclude a setup
+failure to regain its candidate budget. Review exact run IDs
 and receipts before promotion. The repository/account owner, Raj
 (`rnagulapalle`), owns failure triage and workflow disablement; the active
 implementation task retains evidence. Any later daily policy is a separate

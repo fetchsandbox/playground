@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "scope": "Scheduled-trigger observation and reviewed recovery proposal only. No scheduled application result, daily operation, native-agent acceptance or adoption established.",
+  "workflow_path": ".github/workflows/acme-runtime-quality.yml",
+  "epoch_id": "acme-duplicate-charge-20261128-0227",
+  "history_starts_at": "2026-11-28T02:00:00Z",
+  "maximum_scheduled_candidates": 2,
+  "initial_trial": {
+    "source_commit": "4dacda745b8511853c633c676a5e60250df54679",
+    "workflow_sha256": "77b125b4c2ddde8b946d00e2ac6426f628ca1b24335a460686e9b195ba49ef30",
+    "slots_utc": [
+      "2026-11-28T02:27:00Z",
+      "2026-11-28T02:42:00Z"
+    ],
+    "final_admission_at": "2026-11-28T03:25:00Z",
+    "policy_expires_at": "2026-11-28T04:00:00Z",
+    "read_completed_at": "2026-11-28T03:27:06.561277+00:00",
+    "workflow_state": "active",
+    "history": {
+      "endpoint": "https://api.github.com/repos/fetchsandbox/playground/actions/workflows/acme-runtime-quality.yml/runs",
+      "per_page": 100,
+      "total_count": 57,
+      "page_lengths": [
+        57,
+        0
+      ],
+      "scheduled_count": 0
+    },
+    "classification": "no_run_in_complete_history_as_of_readback",
+    "scheduled_checks": {
+      "measured": 0,
+      "unmeasured": 2
+    },
+    "root_cause": "unconfirmed"
+  },
+  "recovery": {
+    "status": "proposed_not_activated",
+    "slots_utc": [
+      "2026-11-28T06:17:00Z",
+      "2026-11-28T07:02:00Z"
+    ],
+    "final_admission_at": "2026-11-28T07:25:00Z",
+    "policy_expires_at": "2026-11-28T08:00:00Z",
+    "activation_gate": "After the original 04:00 expiry, re-read complete GitHub history, dedicated-account activity and owned resources. Any original candidate, unmatched activity, unresolved execution or cleanup holds activation.",
+    "preserved": [
+      "epoch ID",
+      "02:00 history start",
+      "two-candidate budget",
+      "manual baseline identities",
+      "protected application and contract fingerprints",
+      "existing admission helper"
+    ],
+    "late_original_events": "Remain counted. An obsolete cron is refused for that event. A later same-head candidate with a confirmed unstarted hosted job may coexist with first admission, consuming budget; mixed heads, wrong order, rerun, failed/unknown predecessor or more than two candidates holds. No exclusion to regain budget.",
+    "followup_limit": "One reviewed recovery only. If absent or ambiguous, stop for platform investigation rather than resetting the epoch again.",
+    "timing_review": "Target activation by04:17UTC after original04:00 expiry, leaving at least two hours before first slot; later merge requires another timing review. Slots are45minutes apart. No trigger-delay cause or SLA inferred."
+  },
+  "application_baseline": "duplicate-charge-ci-20261127.json",
+  "scheduled_application_runs": [],
+  "limits": [
+    "API absence is a dated observation, not proof of a GitHub-wide outage or its cause.",
+    "Configuration and a successful manual run do not establish a scheduled execution.",
+    "Existing credential and resource readback gates remain separate from this public history observation.",
+    "No daily policy is configured or qualified by this record."
+  ]
+}
