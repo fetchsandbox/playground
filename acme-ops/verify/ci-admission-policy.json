@@ -10,20 +10,20 @@
     "refs/heads/main"
   ],
   "epoch": {
-    "id": "acme-duplicate-charge-20261128-0227",
-    "starts_at": "2026-11-28T02:00:00Z",
-    "expires_at": "2026-11-28T08:00:00Z"
+    "id": "acme-duplicate-charge-20261201-0517",
+    "starts_at": "2026-12-01T05:17:00Z",
+    "expires_at": "2026-12-03T05:17:00Z"
   },
   "slots": [
     {
-      "cron": "17 6 28 11 *",
-      "at": "2026-11-28T06:17:00Z"
+      "cron": "17 17 1 12 *",
+      "at": "2026-12-01T17:17:00Z"
     },
     {
-      "cron": "2 7 28 11 *",
-      "at": "2026-11-28T07:02:00Z"
+      "cron": "17 5 2 12 *",
+      "at": "2026-12-02T05:17:00Z"
     }
   ],
   "minimum_remaining_seconds": 2100,
-  "baseline_evidence_file": "docs/evidence/duplicate-charge-ci-20261127.json"
+  "baseline_evidence_file": "docs/evidence/duplicate-charge-trial-binding-20261201.json"
 }
