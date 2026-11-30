@@ -6,11 +6,11 @@ on:
     branches: [main]
     paths: ['acme-ops/**', '.github/workflows/acme-runtime-quality.yml']
   workflow_dispatch:
-  # One reviewed recovery pair after the original slots had no observed runs.
-  # Original epoch/history/two-candidate budget remain across both windows.
+  # New bounded trial proposal; activate only under its explicit reviewed capacity.
+  # Historical refused candidates and original evidence remain unchanged.
   schedule:
-    - cron: '17 6 28 11 *'
-    - cron: '2 7 28 11 *'
+    - cron: '17 17 1 12 *'
+    - cron: '17 5 2 12 *'
 
 jobs:
   runtime-quality:

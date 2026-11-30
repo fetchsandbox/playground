@@ -117,59 +117,19 @@ two actual scheduled ticks before describing recurring execution as operational.
 
 ### Bounded scheduling admission
 
-`acme-ops/verify/ci-admission-policy.json` records a pair of dated UTC
-qualification slots, their expiry, reviewed runtime revision and two manual CI
-receipts. The initial November 28, 2026 slots at 02:27 and 02:42 UTC had no
-scheduled runs in the complete GitHub history read at 03:27:06 UTC, after their
-03:25 final-admission cutoff. Both checks remain unmeasured; no application
-failure or scheduler root cause is inferred. The [schedule observation record](evidence/duplicate-charge-schedule-20261128.json)
-preserves that result separately from manual application receipts.
+`acme-ops/verify/ci-admission-policy.json` records dated UTC qualification slots, their expiry, the reviewed runtime revision and two manual CI receipts. The cron entries take effect only when this workflow is on the default branch. Configuration is not evidence that any tick executed.
 
-The single recovery proposal replaces those cron entries with November 28 at
-06:17 and 07:02 UTC, with final admission at 07:25 and hard expiry at 08:00 UTC.
-Activation requires the original 04:00 expiry and a fresh readback of history,
-dedicated-account activity and owned resources with no unresolved attempt.
-Target activation by 04:17 leaves at least two hours before the first slot; a
-later merge requires another timing review. The slots are 45 minutes apart.
-It retains the original epoch ID, 02:00 history start, two-candidate budget,
-manual baseline and application fingerprints. No helper or runtime change is
-part of this recovery. Longer merge lead time is an experiment, not an identified
-remedy or a timing guarantee. If this reviewed recovery is also absent or
-ambiguous, stop for platform investigation; do not keep renewing the epoch.
-The corresponding cron entries take effect only when this workflow is on the
-default branch; configuration is not evidence that either tick executed.
-Before any scheduled hosted
-submission, the existing CI job must admit it under its concurrency lock.
-Admission checks the exact repository, workflow, main ref, first run attempt,
-complete GitHub history and the two-slot budget. Previous failed, started but
-unconfirmed, or otherwise unknown eligible attempts hold further scheduled
-execution. Later queued attempts that have not started are distinguished from
-already executed attempts; GitHub run-number order is not execution order.
+The original epoch began on November 28, 2026, with history starting at 02:00 UTC and slots at 02:27 and 02:42 UTC. Final admission was 03:25 and expiry was 04:00 UTC. A complete GitHub history read at 03:27:06 UTC found no scheduled runs for those slots. That remains a dated observation. It does not establish that no events were ever created. The single recovery proposal kept the original epoch ID, history start, two-candidate budget, manual baseline and application fingerprints. It moved the slots to 06:17 and 07:02 UTC, with final admission at 07:25 and expiry at 08:00 UTC. A complete read on November 30 found two genuine `schedule` events created on November 28 at 15:28:13 and 16:06:25 UTC, both on `main` at `e8a7705`. Both saved admission artifacts returned `qualification_window_closed` with exit code 2, and app execution was skipped. These are two admission refusals and zero hosted application attempts. They are not application failures. The exact pairing of cron entries to runs is still unverified, and so is the reason for the event timing. The [schedule observation record](evidence/duplicate-charge-schedule-20261128.json) keeps these results separate from the manual application receipts. The original two-candidate budget is closed, and both refusals stay in its history.
 
-The application source, packages, build configuration and existing contract must
-match the reviewed revision. After the existing runner finishes, its own saved
-source and rule-template fingerprints must match the reviewed manual baseline.
-A different fingerprint holds CI even if that separate business receipt is
-verified. This comparison consumes the runner's manifest; it adds no business
-judge. Each admission decision is a separate retained JSON artifact and is not
-an application result. GitHub history/authentication errors fail closed.
+On November 30 the owner separately authorized a new bounded epoch. This is new capacity. It is not a renewal or refill of the original epoch. The epoch starts at `2026-12-01T05:17:00Z`, with slots at `2026-12-01T17:17:00Z` and `2026-12-02T05:17:00Z`. Last admission is `2026-12-03T04:42:00Z` and expiry is `2026-12-03T05:17:00Z`. It allows at most two new genuine scheduled candidates and at most two hosted submissions. A failed or refused candidate gets no rerun, manual substitute, automatic renewal or refill. The wider time reserve is an experiment. It is not a scheduler fix and does not guarantee delivery or timing. The new epoch explicitly binds the same two historical manual receipts from [evidence/duplicate-charge-ci-20261127.json](evidence/duplicate-charge-ci-20261127.json). The proposed binding record is [evidence/duplicate-charge-trial-binding-20261201.json](evidence/duplicate-charge-trial-binding-20261201.json). The original evidence and the refused candidates stay unchanged. No new manual executions are claimed.
 
-The qualification proposal permits at most two scheduled candidates across the
-original and recovery windows, with
-five fresh provider environments per attempt and the existing 35-minute hosted
-job ceiling. Missed, late, replaced, cancelled or held ticks remain unmeasured;
-do not substitute a manual rerun or reuse a prior artifact. A late original
-event remains in the retained history and budget. An obsolete cron is refused
-for that event. A later same-head event whose hosted job is confirmed unstarted
-can coexist while the first candidate is admitted; it still consumes a candidate
-and cannot permit a third submission. Mixed source heads, wrong slot order, a
-rerun or a failed/unknown predecessor holds admission. Do not exclude a setup
-failure to regain its candidate budget. Review exact run IDs
-and receipts before promotion. The repository/account owner, Raj
-(`rnagulapalle`), owns failure triage and workflow disablement; the active
-implementation task retains evidence. Any later daily policy is a separate
-reviewed change. Two short-interval qualification ticks would not prove an
-unobserved daily cadence, public signup or external retention.
+This configuration takes effect only after a reviewed merge before `2026-12-01T05:17:00Z`. The merge also has to follow a fresh readback of source, dedicated-account activity and owned resources, the intended CI validation, and timely ownership-evidence capture coverage. If any of these is missing, or the merge misses the epoch start, activation is held and the timing goes back for review. This section records authorization and configuration only. It does not record activation or any actual result. It does not claim that upcoming runs will succeed, that automatic capture will qualify, or that the setup is broadly ready.
+
+Before any scheduled hosted submission, the existing CI job must admit it under its concurrency lock, so only one attempt runs at a time. Admission checks the exact repository, workflow, `main` ref, first run attempt, complete GitHub history and the two-candidate budget of the explicitly approved epoch. Admission is held by wrong slot order, mixed source heads, a rerun, or a failed, started but unconfirmed, or otherwise unknown predecessor. A later same-head event whose hosted job is confirmed unstarted can coexist while the first candidate is admitted. It still consumes a candidate and cannot permit a third submission. Later queued attempts that have not started are distinguished from attempts that already executed. GitHub run-number order is not execution order. Do not exclude a setup failure to regain its candidate budget.
+
+The protected application source, packages, build configuration and existing contract must match the reviewed revision. After the existing runner finishes, the source and rule-template fingerprints in its saved manifest must match the reviewed manual baseline. A different fingerprint holds CI even if that separate business receipt is verified. This comparison reads the runner's manifest and adds no business judge. Each admission decision is a separate retained JSON artifact, not an application result. GitHub history, API or authentication errors fail closed.
+
+Each actual attempt uses five fresh provider environments. The existing 35-minute hosted job cap and 1500-second runner limit apply. Receipts, cleanup and caller-provider attribution are checked independently. Event delivery or admission status alone is not a business verdict. A missed, refused, replaced or held tick that never executed the application has no application result. An actual terminal application result keeps its own passed, failed or unmeasured state, including when a late-arriving event is admitted within the approved window and genuinely executes the application. A cancelled or interrupted attempt may have partial effects, so cancellation alone does not establish that it had no result or effect. Failed application checks from actual runs remain failed. Do not reuse a prior artifact or substitute a manual run. Review exact run IDs and receipts before promotion. Raj (`rnagulapalle`) owns failure triage and workflow disablement, and the current implementation task retains evidence. Qualification still requires two independently qualified actual scheduled application results, each with its own required evidence. Those two results would not prove an unobserved daily cadence, public signup or external retention. `PR94` contains dormant daily admission helper code and is still an unmerged draft. Daily operation stays disabled, and any later daily policy is a separate reviewed change.
 
 ## Scenarios and evidence
 

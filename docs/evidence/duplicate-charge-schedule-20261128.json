@@ -63,5 +63,82 @@
     "Configuration and a successful manual run do not establish a scheduled execution.",
     "Existing credential and resource readback gates remain separate from this public history observation.",
     "No daily policy is configured or qualified by this record."
-  ]
+  ],
+  "terminal_review": {
+    "observed_at": "2026-11-30T17:33:51.969368+00:00",
+    "main": "e8a770555c661973298b779ddf7d59624ab87ed9",
+    "history": {
+      "total_count": 63,
+      "page_lengths": [
+        63,
+        0
+      ],
+      "scheduled_count": 2
+    },
+    "classification": "two_late_schedule_events_with_admission_refusal",
+    "scheduled_events": [
+      {
+        "github_run_id": 46160020618,
+        "url": "https://github.com/fetchsandbox/playground/actions/runs/46160020618",
+        "run_attempt": 1,
+        "event": "schedule",
+        "created_at": "2026-11-28T15:28:13Z",
+        "head_sha": "e8a770555c661973298b779ddf7d59624ab87ed9",
+        "admission": {
+          "schema_version": 1,
+          "scope": "ci_execution_admission",
+          "allowed": false,
+          "outcome": "held",
+          "reason": "qualification_window_closed",
+          "observed_at": "2026-11-28T15:29:33.719Z",
+          "repository": "fetchsandbox/playground",
+          "workflow_path": ".github/workflows/acme-runtime-quality.yml",
+          "github_run_id": "46160020618",
+          "github_run_attempt": 1,
+          "event": "schedule",
+          "head_sha": "e8a770555c661973298b779ddf7d59624ab87ed9",
+          "epoch_id": "acme-duplicate-charge-20261128-0227",
+          "hosted_execution_submitted": false
+        },
+        "exit_code": 2,
+        "application_execute_step": "skipped"
+      },
+      {
+        "github_run_id": 46163356720,
+        "url": "https://github.com/fetchsandbox/playground/actions/runs/46163356720",
+        "run_attempt": 1,
+        "event": "schedule",
+        "created_at": "2026-11-28T16:06:25Z",
+        "head_sha": "e8a770555c661973298b779ddf7d59624ab87ed9",
+        "admission": {
+          "schema_version": 1,
+          "scope": "ci_execution_admission",
+          "allowed": false,
+          "outcome": "held",
+          "reason": "qualification_window_closed",
+          "observed_at": "2026-11-28T16:07:43.250Z",
+          "repository": "fetchsandbox/playground",
+          "workflow_path": ".github/workflows/acme-runtime-quality.yml",
+          "github_run_id": "46163356720",
+          "github_run_attempt": 1,
+          "event": "schedule",
+          "head_sha": "e8a770555c661973298b779ddf7d59624ab87ed9",
+          "epoch_id": "acme-duplicate-charge-20261128-0227",
+          "hosted_execution_submitted": false
+        },
+        "exit_code": 2,
+        "application_execute_step": "skipped"
+      }
+    ],
+    "application_attempts_submitted": 0,
+    "application_result": "unmeasured",
+    "exact_cron_to_run_binding": "unverified",
+    "scheduler_timing_cause": "unconfirmed",
+    "limits": [
+      "Earlier zero-event reads remain observations at their recorded times.",
+      "The two refused candidates remain in this expired epoch; they are not excluded to restore capacity.",
+      "Admission refusals are not failed application checks.",
+      "Later missing-output artifact errors followed skipped execution; no application proof was produced."
+    ]
+  }
 }
