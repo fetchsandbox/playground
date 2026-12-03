@@ -4,6 +4,13 @@ Start with a business need, then read the workflow guide before running it. [ADO
 This catalog describes repository availability, not the number of runtimes in a private AWS account.
 The repository is public and MIT-licensed; your own provider accounts, credentials and deployment are required.
 
+## Importable n8n example
+
+[Lead-intake rehearsal](../apps/n8n/lead-intake-rehearsal/README.md) uses an
+existing n8n workspace and the bounded FetchSandbox demo endpoint. The
+rehearsal needs no FetchSandbox or provider account. It checks initial
+delivery, duplicate lead intake, and a lost HubSpot reply.
+
 ## Availability and proof are separate
 
 Audited on **October 27, 2026**, against repository revision `0da1ca6`.
