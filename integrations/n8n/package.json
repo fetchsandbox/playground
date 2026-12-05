@@ -1,0 +1,53 @@
+{
+  "name": "n8n-nodes-fetchsandbox",
+  "version": "0.1.0",
+  "description": "Run FetchSandbox workflow rehearsals from n8n",
+  "license": "MIT",
+  "homepage": "https://fetchsandbox.com",
+  "author": {
+    "name": "FetchSandbox",
+    "email": "hello@fetchsandbox.com"
+  },
+  "keywords": [
+    "n8n-community-node-package",
+    "workflow verification",
+    "fetchsandbox"
+  ],
+  "scripts": {
+    "build": "n8n-node build && node scripts/package-machine.mjs",
+    "lint": "n8n-node lint",
+    "test": "npm run build && node --test test/*.test.cjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/FetchSandboxApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/FetchSandbox/FetchSandbox.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "1.4.2",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fetchsandbox/playground.git",
+    "directory": "integrations/n8n"
+  },
+  "bugs": {
+    "url": "https://github.com/fetchsandbox/playground/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}

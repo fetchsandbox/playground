@@ -1,0 +1,29 @@
+{
+  "id": "fetchSandboxNative1",
+  "name": "Rehearse a HubSpot lead and Slack alert",
+  "active": false,
+  "nodes": [
+    {
+      "id": "bf7ccdf4-3c11-4f67-abc1-e30fc32b7427",
+      "name": "When I click Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "fa8dedb9-9dee-4daa-877c-50ba65643257",
+      "name": "FetchSandbox",
+      "type": "n8n-nodes-fetchsandbox.fetchSandbox",
+      "typeVersion": 1,
+      "position": [220, 0],
+      "parameters": { "operation": "runLeadIntake" }
+    }
+  ],
+  "connections": {
+    "When I click Execute workflow": {
+      "main": [[{ "node": "FetchSandbox", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1", "executionTimeout": 150 }
+}
