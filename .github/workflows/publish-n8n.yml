@@ -67,4 +67,4 @@ jobs:
       - name: Publish the validated tarball with provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.N8N_NPM_TOKEN }}
-        run: npm publish staging/*.tgz --ignore-scripts --tag beta --provenance --access public
+        run: npm publish "${GITHUB_WORKSPACE}"/staging/*.tgz --ignore-scripts --tag beta --provenance --access public
