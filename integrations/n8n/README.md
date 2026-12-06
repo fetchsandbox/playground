@@ -34,7 +34,7 @@ can access. From the n8n user's data directory, install the package in the
 ```sh
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install /absolute/path/to/n8n-nodes-fetchsandbox-0.1.0.tgz
+npm install /absolute/path/to/n8n-nodes-fetchsandbox-0.1.1.tgz
 ```
 
 Restart n8n. Add a **Manual Trigger**, search for **FetchSandbox**, and select

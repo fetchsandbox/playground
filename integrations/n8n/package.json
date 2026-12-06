@@ -1,12 +1,12 @@
 {
   "name": "n8n-nodes-fetchsandbox",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run FetchSandbox workflow rehearsals from n8n",
   "license": "MIT",
   "homepage": "https://fetchsandbox.com",
   "author": {
     "name": "FetchSandbox",
-    "email": "hello@fetchsandbox.com"
+    "email": "raj@fetchsandbox.com"
   },
   "keywords": [
     "n8n-community-node-package",
