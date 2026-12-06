@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fetchsandbox",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Run FetchSandbox workflow rehearsals from n8n",
   "license": "MIT",
   "homepage": "https://fetchsandbox.com",

@@ -1,4 +1,4 @@
-import type { IDataObject, IHttpRequestOptions } from 'n8n-workflow';
+import { NodeOperationError, type IDataObject, type IHttpRequestOptions, type INode } from 'n8n-workflow';
 import { advanceLeadIntake } from './leadIntakeMachine';
 
 const origin = 'https://fetchsandbox.com';
@@ -58,6 +58,7 @@ function readReceipt(response: Record<string, unknown>): IDataObject {
 }
 
 export async function runLeadIntakeRehearsal(
+	node: INode,
 	send: Transport,
 	cancelSignal?: AbortSignal,
 ): Promise<IDataObject> {
@@ -85,11 +86,10 @@ export async function runLeadIntakeRehearsal(
 				ignoreHttpStatusErrors: true,
 			});
 		} catch {
-			// The node converts these safe transport errors into NodeOperationError.
-			// eslint-disable-next-line @n8n/community-nodes/require-node-api-error
-			if (cancelSignal?.aborted) throw new RehearsalError('The FetchSandbox rehearsal was cancelled');
-			// eslint-disable-next-line @n8n/community-nodes/require-node-api-error
-			throw new RehearsalError('Could not reach FetchSandbox. Check the connection and run it again');
+			if (cancelSignal?.aborted) {
+				throw new NodeOperationError(node, 'The FetchSandbox rehearsal was cancelled');
+			}
+			throw new NodeOperationError(node, 'Could not reach FetchSandbox. Check the connection and run it again');
 		}
 		const { statusCode, body: result } = object(raw);
 		if (statusCode === 429) {
@@ -128,8 +128,7 @@ export async function runLeadIntakeRehearsal(
 				output = advanceLeadIntake(input);
 			} catch {
 				// Report only the protocol error, since the payload can contain internal state.
-				// eslint-disable-next-line @n8n/community-nodes/require-node-api-error
-				throw new RehearsalError(invalidResponse);
+				throw new NodeOperationError(node, invalidResponse);
 			}
 			payload = { turn, output };
 		} else if (response.status === 'waiting') {
