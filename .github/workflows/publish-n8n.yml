@@ -9,9 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the validated package to npm under the beta tag
+        description: Publish the validated package to npm
         type: boolean
         default: false
+      tag:
+        description: npm distribution tag
+        type: choice
+        default: beta
+        options:
+          - beta
+          - latest
 
 permissions:
   contents: read
@@ -66,5 +73,6 @@ jobs:
       - run: npm install --global npm@11.15.0
       - name: Publish the validated tarball with provenance
         env:
+          NPM_DIST_TAG: ${{ inputs.tag }}
           NODE_AUTH_TOKEN: ${{ secrets.N8N_NPM_TOKEN }}
-        run: npm publish "${GITHUB_WORKSPACE}"/staging/*.tgz --ignore-scripts --tag beta --provenance --access public
+        run: npm publish "${GITHUB_WORKSPACE}"/staging/*.tgz --ignore-scripts --tag "$NPM_DIST_TAG" --provenance --access public
