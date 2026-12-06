@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { runLeadIntakeRehearsal } = require('../dist/nodes/FetchSandbox/rehearsal.js');
+const { runLeadIntakeRehearsal: runRehearsal } = require('../dist/nodes/FetchSandbox/rehearsal.js');
+
+const node = { name: 'FetchSandbox', type: 'n8n-nodes-fetchsandbox.fetchSandbox', typeVersion: 1 };
+const runLeadIntakeRehearsal = (...args) => runRehearsal(node, ...args);
 
 const root = 'https://fetchsandbox.com/api/demo/n8n/lead-intake';
 const run = 'n8ndemo_' + 'a'.repeat(48);
@@ -86,6 +89,7 @@ test('does not expose secrets from transport errors', async () => {
     throw new Error('do not surface this ' + capability);
   };
   await assert.rejects(runLeadIntakeRehearsal(send), {
+    name: 'NodeOperationError',
     message: 'Could not reach FetchSandbox. Check the connection and run it again',
   });
 });

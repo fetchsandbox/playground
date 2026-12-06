@@ -1,4 +1,4 @@
-import type { IDataObject, IHttpRequestOptions } from 'n8n-workflow';
+import { NodeOperationError, type IDataObject, type IHttpRequestOptions, type INode } from 'n8n-workflow';
 import { RehearsalError } from './rehearsal';
 
 const endpoint = 'https://fetchsandbox.com/api/mcp/';
@@ -39,6 +39,7 @@ function connectionBinding(input: IDataObject, workflowId: string): IDataObject 
 }
 
 export async function runReplayOperation(
+	node: INode,
 	operation: string, input: IDataObject, invariant: string, reviewedVersion: string,
 	send: Transport, signal?: AbortSignal,
 ): Promise<IDataObject> {
@@ -50,8 +51,7 @@ export async function runReplayOperation(
 				returnFullResponse: true, ignoreHttpStatusErrors: true }));
 			return response;
 		} catch {
-			// eslint-disable-next-line @n8n/community-nodes/require-node-api-error
-			throw new RehearsalError(method === 'GET'
+			throw new NodeOperationError(node, method === 'GET'
 				? 'Could not read this FetchSandbox job. Check the connection and read the same job again.'
 				: 'Could not confirm the FetchSandbox operation. Check the existing session before submitting again.');
 		}

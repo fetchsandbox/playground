@@ -1,13 +1,31 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { FetchSandbox } = require('../dist/nodes/FetchSandbox/FetchSandbox.node.js');
-const { runReplayOperation } = require('../dist/nodes/FetchSandbox/replay.js');
+const { runReplayOperation: run } = require('../dist/nodes/FetchSandbox/replay.js');
+
+const node = { name: 'FetchSandbox', type: 'n8n-nodes-fetchsandbox.fetchSandbox', typeVersion: 1 };
+const runReplayOperation = (...args) => run(node, ...args);
 
 const session_id = 'owned-session';
 const run_id = 'vr_' + 'a'.repeat(32);
 const job_id = 'b'.repeat(32);
 const contract_digest = 'c'.repeat(64);
 const ok = (body) => ({ statusCode: 200, body });
+
+test('keeps a safe n8n error on the node when reading a job fails', async () => {
+  await assert.rejects(new FetchSandbox().execute.call({
+    getNodeParameter: () => 'readReplayJob',
+    getNode: () => node,
+    getInputData: () => [{ json: { job_id } }],
+    getExecutionCancelSignal: () => undefined,
+    helpers: {
+      httpRequestWithAuthentication: async () => { throw new Error('private transport details'); },
+    },
+  }), {
+    name: 'NodeOperationError',
+    message: 'Could not read this FetchSandbox job. Check the connection and read the same job again.',
+  });
+});
 
 test('plans from the editor workflow selector and from an imported plain ID', async () => {
   const invariant = 'Create one deal even when the lead arrives twice';
@@ -17,6 +35,7 @@ test('plans from the editor workflow selector and from an imported plain ID', as
       getNodeParameter: (name) => ({
         operation: 'planWorkflowReplay', invariant, workflowId: selection,
       })[name],
+      getNode: () => node,
       getInputData: () => [{ json: {} }],
       getExecutionCancelSignal: () => undefined,
       helpers: {
@@ -140,6 +159,7 @@ test('does not retry uncertain requests or surface transport secrets', async () 
   let calls = 0;
   const send = async () => { calls++; throw new Error('credential should stay private'); };
   await assert.rejects(runReplayOperation('readReplayJob', { job_id }, '', '', send), {
+    name: 'NodeOperationError',
     message: 'Could not read this FetchSandbox job. Check the connection and read the same job again.',
   });
   assert.equal(calls, 1);

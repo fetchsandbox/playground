@@ -105,14 +105,15 @@ export class FetchSandbox implements INodeType {
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const operation = this.getNodeParameter('operation', 0) as string;
+		const node = this.getNode();
 		try {
 			const items = this.getInputData();
 			const signal = this.getExecutionCancelSignal();
 			if (operation === 'runLeadIntake') {
-				const result = await runLeadIntakeRehearsal((options) => this.helpers.httpRequest(options), signal);
+				const result = await runLeadIntakeRehearsal(node, (options) => this.helpers.httpRequest(options), signal);
 				return [[{ json: result, pairedItem: items.map((_, item) => ({ item })) }]];
 			}
-			if (items.length !== 1) throw new NodeOperationError(this.getNode(), 'Pass one configured workflow, contract, or job to this operation');
+			if (items.length !== 1) throw new NodeOperationError(node, 'Pass one configured workflow, contract, or job to this operation');
 			const invariant = operation === 'planWorkflowReplay'
 				? this.getNodeParameter('invariant', 0) as string : '';
 			const reviewedVersion = operation === 'configureReplay' ? this.getNodeParameter('reviewedVersion', 0) as string : '';
@@ -125,13 +126,13 @@ export class FetchSandbox implements INodeType {
 					? selection.value : selection;
 				input = { ...(operation === 'connectWorkflow' ? input : {}), workflow_id: workflowId };
 			}
-			const result = await runReplayOperation(operation, input, invariant, reviewedVersion,
+			const result = await runReplayOperation(node, operation, input, invariant, reviewedVersion,
 				(options) => this.helpers.httpRequestWithAuthentication.call(this, 'fetchSandboxApi', options), signal);
 			return [[{ json: result, pairedItem: { item: 0 } }]];
 		} catch (error) {
 			throw new NodeOperationError(
-				this.getNode(),
-				error instanceof RehearsalError
+				node,
+				error instanceof RehearsalError || error instanceof NodeOperationError
 					? error.message
 					: 'The FetchSandbox rehearsal could not finish',
 			);
