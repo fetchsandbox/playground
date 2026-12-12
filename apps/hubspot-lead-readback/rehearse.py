@@ -130,12 +130,23 @@ def verify_stored_provider_traffic(receipt_url):
     with urlopen(request, timeout=15) as response:
         stored = json.load(response)["workflow_result"]["receipt_verification"]
     trace = stored["execution_diagnostics"]["trace"]
-    provider = [item for item in trace if item.get("kind") == "provider_request" and item.get("role") == "hubspot"]
+    # The receipt includes both fault witnesses and the underlying HTTP archive.
+    # Count the archived request IDs once and independently match both witnesses.
+    provider = [item for item in trace if item.get("kind") == "provider_request"
+                and item.get("role") == "hubspot" and item.get("case") == "provider_traffic"]
+    if any(not item.get("request_id") for item in provider) or len({item["request_id"] for item in provider}) != len(provider):
+        raise ValueError("Missing or repeated HubSpot request identities in stored archive")
     creates = [row for row in provider if row["method"] == "POST" and row["operation"] == CONTACTS]
     expected_statuses = [201, 400, 201, 409, 403, 429]
     creates.sort(key=lambda row: row["at"])
     if [row["http_status"] for row in creates] != expected_statuses:
         raise ValueError("Unexpected HubSpot create sequence in stored receipt")
+    for case, original in zip(("crm_scope_denied", "crm_rate_limited"), creates[-2:]):
+        witnesses = [row for row in trace if row.get("case") == case and row.get("kind") == "provider_request"]
+        if len(witnesses) != 1 or any(
+                witnesses[0].get(field) != original.get(field)
+                for field in ("at", "role", "method", "http_status", "operation", "request_payload")):
+            raise ValueError("Stored provider fault witness did not match the original archived request")
     if "job_title" not in creates[1]["request_payload"]["properties"]:
         raise ValueError("Legacy mapping was not observed in the rejected payload")
     saved = []
