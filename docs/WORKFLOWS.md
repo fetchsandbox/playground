@@ -137,6 +137,7 @@ These are separate from the enterprise workflow catalog. Read their own setup an
 - [descope](../apps/descope/README.md)
 - [descope-onboarding](../apps/descope-onboarding/README.md)
 - [hubspot](../apps/hubspot/README.md)
+- [HubSpot lead write read-back](../apps/hubspot-lead-readback/README.md): verify the saved contact fields before downstream work, and measure zero writes on provider rejection.
 - [paddle/01-subscriptions](../apps/paddle/01-subscriptions/README.md)
 - [paddle/02-billing](../apps/paddle/02-billing/README.md)
 - [paddle/03-entitlements](../apps/paddle/03-entitlements/README.md)

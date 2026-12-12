@@ -50,3 +50,17 @@ during this rehearsal and rejects non-FetchSandbox provider URLs. The receipt
 is durable. An exported app, a long-running public service or a vendor
 test-org run would need a separate verified setup. Use this only with
 test records, since run evidence can be shared publicly.
+
+## Measured reference run
+
+The [December 12 FetchSandbox receipt](https://fetchsandbox.com/runs/ec860a516d?flow=vr_496bc3858a2c459094fdc801f09c02af)
+records source revision [02846cf](https://github.com/fetchsandbox/playground/tree/02846cf9e3ceeef89c605cba2fa54f63ce6ffab0/apps/hubspot-lead-readback)
+and the production FetchSandbox backend `fe8f9dc0`. Both declared checks
+passed. The successful create was followed by an independent GET by ID
+that matched all five fields and one downstream queue item. The rejected
+mapping returned HTTP 400 from the twin and resulted in zero matching CRM
+contacts and zero queue items. The top-level outcome is inconclusive
+because the run does not cover the rest of the workflow's production risks.
+The request timestamps are verifier-recorded. Timestamps inside simulated
+HubSpot objects are provider fixture values. No HubSpot test-org or
+production-portal write was performed.
