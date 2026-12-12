@@ -9,6 +9,7 @@ import threading
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from urllib.parse import parse_qs, urlsplit
 
 from app import CONTACTS, FIELDS, ThreadingHTTPServer, Workflow, adapter
 
@@ -66,10 +67,6 @@ def contract(version):
                 matching("downstream_count", int(valid)),
                 matching("contact_id", "{{step1.contact_id}}" if valid else None),
             ]},
-            "provider_request_assertions": [{
-                "name": "HubSpot contact create attempt", "provider": "hubspot", "method": "POST",
-                "path": CONTACTS, "count": 1, "statuses": [201 if valid else 400],
-            }],
             "provider_assertions": [{"provider": "hubspot", "collection": "contacts",
                 "assertion": {"all_of": [
                     provider_counts,
@@ -98,6 +95,29 @@ def contract(version):
 def save(directory, name, data):
     (directory / name).write_text(json.dumps(data, indent=2) + "\n")
 
+
+def verify_stored_provider_traffic(receipt_url):
+    receipt = urlsplit(receipt_url)
+    run_id = parse_qs(receipt.query)["flow"][0]
+    sandbox = receipt.path.rsplit("/", 1)[-1]
+    with urlopen(ORIGIN + f"/api/snapshots/{sandbox}/{run_id}?summary=true", timeout=15) as response:
+        stored = json.load(response)["workflow_result"]["receipt_verification"]
+    trace = stored["execution_diagnostics"]["trace"]
+    provider = [item for item in trace if item.get("kind") == "provider_request" and item.get("role") == "hubspot"]
+    creates = [row for row in provider if row["method"] == "POST" and row["operation"] == CONTACTS]
+    valid, rejected = creates
+    contact_id = valid["response_payload"]["id"]
+    reads = [row for row in provider if row["method"] == "GET" and row["operation"] == CONTACTS + "/" + contact_id]
+    matched = len(reads) == 1 and reads[0]["http_status"] == 200
+    requested = valid["request_payload"]["properties"]
+    matched = matched and all(reads[0]["response_payload"]["properties"].get(field) == requested[field] for field in FIELDS)
+    if (valid["http_status"] != 201 or rejected["http_status"] != 400
+            or "job_title" not in rejected["request_payload"]["properties"] or not matched
+            or any(not row.get("at") for row in [valid, *reads, rejected])):
+        raise ValueError("Stored HubSpot traffic does not prove two creates (201, 400) and one exact read-back")
+    return {"create_statuses": [201, 400], "matched_by_id": contact_id,
+            "fields_matched_by_provider_get": list(FIELDS),
+            "provider_timestamps": [valid["at"], reads[0]["at"], rejected["at"]]}
 
 def run(module, output, key, version):
     output.mkdir(exist_ok=False, parents=True)
@@ -149,6 +169,9 @@ def run(module, output, key, version):
                        "declared_checks_complete": result.get("declared_checks_complete"),
                        "limitations": result.get("limitations")}
             save(output, "result.json", summary)
+            if receipt and result.get("declared_checks_complete"):
+                summary["stored_provider_traffic"] = verify_stored_provider_traffic(receipt)
+                save(output, "result.json", summary)
             print(json.dumps(summary, indent=2))
             return 0 if (receipt and result.get("declared_checks_complete")
                          and [item["status"] for item in result["checks"]] == ["held", "held"]) else 1
