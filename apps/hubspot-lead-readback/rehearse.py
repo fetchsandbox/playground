@@ -71,8 +71,8 @@ def contract(version):
                 "assertion": {"all_of": [
                     provider_counts,
                     {**provider_counts, "where": [
-                        matching("id", "{{step1.contact_id}}"),
-                        *[matching("properties." + field, expected[field]) for field in FIELDS],
+                        {"select": "id", "equals": "{{step1.contact_id}}"},
+                        *[{"select": "properties." + field, "equals": expected[field]} for field in FIELDS],
                     ]},
                 ]} if valid else provider_counts}],
         })
@@ -100,12 +100,14 @@ def verify_stored_provider_traffic(receipt_url):
     receipt = urlsplit(receipt_url)
     run_id = parse_qs(receipt.query)["flow"][0]
     sandbox = receipt.path.rsplit("/", 1)[-1]
-    with urlopen(ORIGIN + f"/api/snapshots/{sandbox}/{run_id}?summary=true", timeout=15) as response:
+    request = Request(ORIGIN + f"/api/snapshots/{sandbox}/{run_id}?summary=true",
+                      headers={"User-Agent": "fetchsandbox-crm-readback/1"})
+    with urlopen(request, timeout=15) as response:
         stored = json.load(response)["workflow_result"]["receipt_verification"]
     trace = stored["execution_diagnostics"]["trace"]
     provider = [item for item in trace if item.get("kind") == "provider_request" and item.get("role") == "hubspot"]
     creates = [row for row in provider if row["method"] == "POST" and row["operation"] == CONTACTS]
-    valid, rejected = creates
+    valid, rejected = sorted(creates, key=lambda row: row["at"])
     contact_id = valid["response_payload"]["id"]
     reads = [row for row in provider if row["method"] == "GET" and row["operation"] == CONTACTS + "/" + contact_id]
     matched = len(reads) == 1 and reads[0]["http_status"] == 200
