@@ -41,41 +41,65 @@ def matching(select, expected):
     return {"select": select, "equals": expected, "required": True}
 
 
+def example(lead, source="website"):
+    return {"email": lead + "@example.test", "firstname": "Morgan", "lastname": "Example",
+            "company": "Reference Workshop", "jobtitle": "Operations Lead", "source": source}
+
+
+def action(lead, body, status, **extra):
+    return {"method": "POST", "path": "/lead/" + lead, "body": body,
+            "expect_status": status, **extra}
+
+
+def checked(lead, key, label, actions, provider_status=None, stage=None, count=0, fault=None):
+    empty = {"select": "records[*]", "required": True, "count": 0}
+    valid = stage == "verified"
+    predicates = [matching("id", lead), matching("stage", stage),
+                  matching("provider_status", provider_status),
+                  matching("downstream_count", int(valid)),
+                  matching("contact_id", "{{step1.contact_id}}" if valid else None)]
+    if stage is not None:
+        predicates.append(matching("classification", "import" if key == "reject" else "sales"))
+    by_email = {"select": "records[*]", "required": True, "count": count,
+                "where": [{"select": "properties.email", "equals": actions[0]["body"]["email"]}]}
+    assertion = by_email
+    if valid:
+        assertion = {"all_of": [by_email, {**by_email, "where": [
+            {"select": "id", "equals": "{{step1.contact_id}}"},
+            *[{"select": "properties." + field, "equals": actions[0]["body"][field]} for field in FIELDS],
+        ]}]}
+    check = {"id": key, "name": label, "actions": actions,
+             "before": {"path": "/evidence/" + lead, "assertion": empty},
+             "observe": {"path": "/evidence/" + lead},
+             "assertion": {"select": "records[*]", "required": True, "count": 1, "where": predicates}
+                          if stage else empty,
+             "provider_assertions": [{"provider": "hubspot", "collection": "contacts", "assertion": assertion}]}
+    if fault:
+        check["fault"] = {"provider": "hubspot", "scenario": fault}
+    return check
+
+
 def contract(version):
-    checks = []
-    for check, lead, source, label, stage, status in (
-        ("baseline", "crm-readback-valid", "website", "CRM create is read back before downstream work",
-         "verified", 201),
-        ("reject", "crm-readback-rejected", "legacy_import", "Rejected CRM payload leaves no contact or downstream work",
-         "crm_rejected", 422),
-    ):
-        valid = source == "website"
-        expected = {"email": lead + "@example.test", "firstname": "Morgan", "lastname": "Example",
-                    "company": "Reference Workshop", "jobtitle": "Operations Lead"}
-        written = [{"select": "properties.email", "equals": expected["email"]}]
-        provider_counts = {"select": "records[*]", "required": True, "count": int(valid), "where": written}
-        checks.append({
-            "id": check, "name": label,
-            "actions": [{"method": "POST", "path": "/lead/" + lead,
-                         "body": {**expected, "source": source}, "expect_status": status}],
-            "before": {"path": "/evidence/" + lead,
-                       "assertion": {"select": "records[*]", "required": True, "count": 0}},
-            "observe": {"path": "/evidence/" + lead},
-            "assertion": {"select": "records[*]", "required": True, "count": 1, "where": [
-                matching("id", lead), matching("classification", "sales" if valid else "import"),
-                matching("stage", stage), matching("provider_status", 201 if valid else 400),
-                matching("downstream_count", int(valid)),
-                matching("contact_id", "{{step1.contact_id}}" if valid else None),
-            ]},
-            "provider_assertions": [{"provider": "hubspot", "collection": "contacts",
-                "assertion": {"all_of": [
-                    provider_counts,
-                    {**provider_counts, "where": [
-                        {"select": "id", "equals": "{{step1.contact_id}}"},
-                        *[{"select": "properties." + field, "equals": expected[field]} for field in FIELDS],
-                    ]},
-                ]} if valid else provider_counts}],
-        })
+    good, bad, invalid, replay, conflict, scope, throttled = (
+        "crm-readback-" + suffix for suffix in ("valid", "rejected", "invalid", "replay", "conflict", "scope", "throttle"))
+    malformed = example(invalid)
+    del malformed["company"]
+    checks = [
+        checked(good, "baseline", "CRM create is read back before downstream work",
+                [action(good, example(good), 201)], 201, "verified", 1),
+        checked(bad, "reject", "Rejected CRM payload leaves no contact or downstream work",
+                [action(bad, example(bad, "legacy_import"), 422)], 400, "crm_rejected"),
+        checked(invalid, "invalid_input", "Missing required input makes no CRM write",
+                [action(invalid, malformed, 400)]),
+        checked(replay, "same_lead_replay", "Same lead submitted twice creates one contact and one queue item",
+                [action(replay, example(replay), 201), action(replay, example(replay), 409)], 201, "verified", 1),
+        checked(conflict, "crm_duplicate", "Existing CRM email is not written again or queued",
+                [action(conflict, example(good), 422)], 409, "crm_rejected", 1),
+        checked(scope, "crm_scope_denied", "Missing CRM write scope leaves no contact or queue item",
+                [action(scope, example(scope), 422)], 403, "crm_rejected", fault="scope_denied"),
+        checked(throttled, "crm_rate_limited", "CRM rate limit holds work without an automatic retry",
+                [action(throttled, example(throttled), 422)], 429, "crm_rejected", fault="rate_limited"),
+    ]
     return {
         "app_version": version, "disposable_test_app": True, "require_verifier_token": True, "checks": checks,
         "scope_review": [{"check_id": c["id"], "classification": "in_scope", "reason": c["name"],
@@ -83,14 +107,15 @@ def contract(version):
         "coverage_review": [
             {"dimension": dim, "relevance": "relevant", "reason": reason, "rule_ids": ids}
             for dim, reason, ids in (
-                ("baseline", "Drive one healthy submission through the real intake.", ["baseline"]),
-                ("schema_and_value_boundaries", "CRM rejects the legacy job_title mapping.", ["reject"]),
-                ("partial_effects_and_recovery", "Bounded refusal path prevents downstream work.", ["reject"]),
-                ("reconciliation", "Check stored CRM fields and SQLite outbox after the write.", ["baseline", "reject"]),
+                ("baseline", "Drive ordinary lead submission.", ["baseline"]),
+                ("schema_and_value_boundaries", "Check app rejection and provider rejection.", ["invalid_input", "reject"]),
+                ("duplicate_replay", "Exercise app lead ID and provider email guards.", ["same_lead_replay", "crm_duplicate"]),
+                ("provider_auth_and_scopes", "Exercise missing provider write scope.", ["crm_scope_denied"]),
+                ("rate_limit_server_error_timeout", "Measure permanent rate-limit hold only.", ["crm_rate_limited"]),
+                ("reconciliation", "Compare CRM fields and SQLite state.", ["baseline", "reject"]),
             )
         ],
     }
-
 
 def save(directory, name, data):
     (directory / name).write_text(json.dumps(data, indent=2) + "\n")
@@ -107,19 +132,30 @@ def verify_stored_provider_traffic(receipt_url):
     trace = stored["execution_diagnostics"]["trace"]
     provider = [item for item in trace if item.get("kind") == "provider_request" and item.get("role") == "hubspot"]
     creates = [row for row in provider if row["method"] == "POST" and row["operation"] == CONTACTS]
-    valid, rejected = sorted(creates, key=lambda row: row["at"])
-    contact_id = valid["response_payload"]["id"]
-    reads = [row for row in provider if row["method"] == "GET" and row["operation"] == CONTACTS + "/" + contact_id]
-    matched = len(reads) == 1 and reads[0]["http_status"] == 200
-    requested = valid["request_payload"]["properties"]
-    matched = matched and all(reads[0]["response_payload"]["properties"].get(field) == requested[field] for field in FIELDS)
-    if (valid["http_status"] != 201 or rejected["http_status"] != 400
-            or "job_title" not in rejected["request_payload"]["properties"] or not matched
-            or any(not row.get("at") for row in [valid, *reads, rejected])):
-        raise ValueError("Stored HubSpot traffic does not prove two creates (201, 400) and one exact read-back")
-    return {"create_statuses": [201, 400], "matched_by_id": contact_id,
-            "fields_matched_by_provider_get": list(FIELDS),
-            "provider_timestamps": [valid["at"], reads[0]["at"], rejected["at"]]}
+    expected_statuses = [201, 400, 201, 409, 403, 429]
+    creates.sort(key=lambda row: row["at"])
+    if [row["http_status"] for row in creates] != expected_statuses:
+        raise ValueError("Unexpected HubSpot create sequence in stored receipt")
+    if "job_title" not in creates[1]["request_payload"]["properties"]:
+        raise ValueError("Legacy mapping was not observed in the rejected payload")
+    saved = []
+    reads = [row for row in provider if row["method"] == "GET"]
+    for created in (creates[0], creates[2]):
+        contact_id = created["response_payload"]["id"]
+        matching_reads = [row for row in reads if row["operation"] == CONTACTS + "/" + contact_id]
+        if len(matching_reads) != 1:
+            raise ValueError("Expected exactly one read-back per successful create")
+        read = matching_reads[0]
+        requested = created["request_payload"]["properties"]
+        if read["http_status"] != 200 or any(
+                read["response_payload"]["properties"].get(field) != requested[field] for field in FIELDS):
+            raise ValueError("Stored GET did not match the original write")
+        saved.append({"id":contact_id, "read_at":read["at"]})
+    if len(reads) != 2:
+        raise ValueError("Unexpected CRM reads")
+    return {"create_statuses":expected_statuses, "readbacks":saved, "fields_matched_by_provider_get":list(FIELDS),
+            "provider_timestamps":[row["at"] for row in creates]}
+
 
 def run(module, output, key, version):
     output.mkdir(exist_ok=False, parents=True)
@@ -176,7 +212,8 @@ def run(module, output, key, version):
                 save(output, "result.json", summary)
             print(json.dumps(summary, indent=2))
             return 0 if (receipt and result.get("declared_checks_complete")
-                         and [item["status"] for item in result["checks"]] == ["held", "held"]) else 1
+                         and len(result["checks"]) == len(contract(version)["checks"])
+                         and all(item["status"] == "held" for item in result["checks"])) else 1
         finally:
             if identity and not execute_requested:
                 api("POST", VERIFY, key, {**identity, "cancel": True})
